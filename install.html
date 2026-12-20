@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Install Apsara Fab Admin App</title>
+<meta name="theme-color" content="#3b1f5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Apsara Admin">
+<link rel="manifest" href="admin-manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #faf7f2;
+    --surface: #ffffff;
+    --ink: #1e1826;
+    --ink-muted: #655e6e;
+    --line: #e8e0d5;
+    --plum: #3b1f5e;
+    --plum-deep: #261240;
+    --plum-soft: #f3eef9;
+    --gold: #b87c38;
+    --green: #146c43;
+    --green-bg: #e6f6ee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background:
+      radial-gradient(800px 420px at 10% -5%, rgba(184, 124, 56, 0.14), transparent 60%),
+      radial-gradient(800px 480px at 95% 0%, rgba(59, 31, 94, 0.14), transparent 60%),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    padding: 32px 26px;
+    width: 100%;
+    max-width: 440px;
+    text-align: center;
+    box-shadow: 0 22px 54px rgba(38, 18, 64, 0.12);
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--plum), var(--gold), var(--plum));
+  }
+  .app-icon {
+    width: 88px;
+    height: 88px;
+    border-radius: 22px;
+    box-shadow: 0 12px 28px rgba(38, 18, 64, 0.22);
+    margin: 4px auto 16px;
+    display: block;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 26px;
+    color: var(--plum-deep);
+  }
+  .sub {
+    margin: 0 0 22px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 20px;
+    border-radius: 14px;
+    border: none;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--plum), var(--plum-deep));
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(59, 31, 94, 0.24);
+  }
+  .btn-soft {
+    margin-top: 10px;
+    background: #f5f0e8;
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .status-box {
+    display: none;
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--green-bg);
+    color: var(--green);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .guide {
+    margin-top: 20px;
+    text-align: left;
+    background: #fcfaf7;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 15px 16px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
+  .guide strong { color: var(--plum-deep); }
+  .guide ul { margin: 8px 0 0; padding-left: 18px; }
+  .guide li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <img src="icon-512.png" alt="Apsara Fab Admin" class="app-icon">
+    <h1>Apsara Fab Admin</h1>
+    <p class="sub">Apne phone ya laptop mein direct app ki tarah install karein — parcel photo scan &amp; order management ek tap mein khulega.</p>
+
+    <button type="button" class="btn btn-primary" id="installBtn" onclick="triggerInstall()">
+      📲 Install Admin App
+    </button>
+    <a href="admin.html" class="btn btn-soft">Open Admin Panel &rarr;</a>
+
+    <div class="status-box" id="installStatus"></div>
+
+    <div class="guide" id="manualGuide">
+      <strong>Device-wise 1-Step Install:</strong>
+      <ul>
+        <li><strong>Android (Chrome):</strong> Upar <strong>Install Admin App</strong> dabao (ya <strong>⋮ Menu → Install app / Add to Home screen</strong>).</li>
+        <li><strong>iPhone / iPad (Safari):</strong> Neeche <strong>Share (⬆️)</strong> dabao → <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
+        <li><strong>Mac / Windows (Chrome / Safari):</strong> Address bar mein <strong>Install</strong> icon dabao (ya Safari mein <strong>File → Add to Dock</strong>).</li>
+      </ul>
+    </div>
+  </div>
+
+<script>
+let deferredPrompt = null;
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+}
+
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById("installBtn").textContent = "📲 Install Apsara Admin App Now";
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredPrompt = null;
+  const st = document.getElementById("installStatus");
+  st.style.display = "block";
+  st.textContent = "✅ App installed! Ab aap apne Home Screen / Dock se seedha khol sakte hain.";
+});
+
+if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
+  const st = document.getElementById("installStatus");
+  st.style.display = "block";
+  st.textContent = "✅ Aap pehle se installed App mode mein hain!";
+}
+
+async function triggerInstall() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    if (choice && choice.outcome === "accepted") {
+      const st = document.getElementById("installStatus");
+      st.style.display = "block";
+      st.textContent = "✅ Installing Apsara Admin App...";
+    }
+    return;
+  }
+  const guide = document.getElementById("manualGuide");
+  guide.style.borderColor = "var(--plum)";
+  guide.style.background = "var(--plum-soft)";
+  const st = document.getElementById("installStatus");
+  st.style.display = "block";
+  st.style.background = "var(--plum-soft)";
+  st.style.color = "var(--plum-deep)";
+  st.textContent = "Neeche diye steps se apne browser menu mein Add to Home Screen / Install dabao 👇";
+}
+</script>
+</body>
+</html>
