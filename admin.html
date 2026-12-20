@@ -832,12 +832,9 @@
       </div>
 
       <div class="nav-actions">
-        <button type="button" class="engine-pill" id="engineStatusPill" onclick="openSettingsModal()">
-          ⚡ Scanner: Free OCR
-        </button>
-        <button type="button" class="btn btn-gold btn-sm install-app-btn" onclick="installAdminApp()">📲 Install App</button>
         <a href="index.html" target="_blank" rel="noopener" class="btn btn-soft btn-sm">Live Site ↗</a>
         <button type="button" class="btn btn-soft btn-sm" id="signOutBtn" onclick="doLogout()">Sign Out</button>
+        <button type="button" class="btn btn-soft btn-sm" id="engineStatusPill" onclick="openSettingsModal()" title="AI Scanner Settings" style="padding:8px 10px;">⚙️</button>
       </div>
     </div>
   </nav>
@@ -869,50 +866,36 @@
 
     <!-- Smart Parcel Sticker Scanner -->
     <section class="card scanner-card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">📸 Smart Parcel Sticker Scanner</h2>
-          <p class="card-desc">
-            Parcel ke sticker + address slip ki photo kheencho ya upload karo — system sticker par likha <strong>Tracking ID</strong>, <strong>Courier</strong>, aur address slip se <strong>Customer Name</strong> &amp; <strong>Pincode</strong> padhkar website par upload kar dega (barcode scan zaroori nahi, aur weight nahi dala jayega).<br>
-            <span style="color:var(--plum);font-weight:600;">Tip:</span> Printed slips Free OCR se chalte hain; <strong>handwritten slips</strong> (jaise haath se likhe naam/address) ke liye <strong>⚙️ AI Accuracy Settings</strong> mein free Gemini Key daalein.
-          </p>
-        </div>
-        <button type="button" class="btn btn-soft btn-sm" onclick="openSettingsModal()">⚙️ AI Accuracy Settings</button>
-      </div>
-
-      <div class="scanner-toolbar">
-        <label class="toggle-label">
-          <input type="checkbox" id="autoUploadToggle" onchange="saveScannerPrefs()">
-          <span>⚡ <strong>Auto-Upload immediately</strong> (if Name, Tracking ID &amp; Pincode are detected cleanly)</span>
-        </label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div class="card-head" style="align-items:center;margin-bottom:14px;">
+        <h2 class="card-title">📸 Scan Parcel Sticker</h2>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label class="toggle-label" style="font-size:13px;">
+            <input type="checkbox" id="autoUploadToggle" onchange="saveScannerPrefs()">
+            <span>⚡ Auto-Upload</span>
+          </label>
           <button type="button" class="btn btn-green btn-sm" id="uploadAllReadyBtn" style="display:none;" onclick="uploadAllReadyScans()">
-            Upload All Ready (<span id="readyCount">0</span>)
+            Upload All (<span id="readyCount">0</span>)
           </button>
           <button type="button" class="btn btn-soft btn-sm" id="clearQueueBtn" style="display:none;" onclick="clearScanQueue()">
-            Clear Queue
+            Clear
           </button>
         </div>
       </div>
 
-      <div class="dropzone" id="photoDropzone">
-        <div style="font-size:28px;margin-bottom:6px;">📦 📷</div>
-        <div style="font-weight:700;font-size:15px;color:var(--plum-deep);">
-          Click a parcel sticker photo or drag &amp; drop sticker images here
+      <div class="dropzone" id="photoDropzone" style="padding:18px 16px;">
+        <div style="font-weight:600;font-size:13.5px;color:var(--ink-muted);">
+          Take a parcel photo or drop sticker images here
         </div>
-        <div style="font-size:12.5px;color:var(--ink-muted);margin-top:4px;">
-          Supports Delhivery, Ekart, Tirupati Courier &amp; India Post stickers (Barcode + Address OCR)
-        </div>
-        <div class="dropzone-actions">
-          <label class="btn btn-primary" style="margin:0;text-transform:none;letter-spacing:0;color:#fff;">
-            📸 Take Parcel Photo
+        <div class="dropzone-actions" style="margin-top:12px;">
+          <label class="btn btn-primary btn-sm" style="margin:0;text-transform:none;letter-spacing:0;color:#fff;">
+            📸 Take Photo
             <input type="file" id="cameraCaptureInput" accept="image/*" capture="environment" style="display:none;" onchange="handleParcelPhotos(event)">
           </label>
-          <label class="btn btn-gold" style="margin:0;text-transform:none;letter-spacing:0;color:#fff;">
+          <label class="btn btn-gold btn-sm" style="margin:0;text-transform:none;letter-spacing:0;color:#fff;">
             🖼️ Upload Photo(s)
             <input type="file" id="multiPhotoInput" accept="image/*" multiple style="display:none;" onchange="handleParcelPhotos(event)">
           </label>
-          <button type="button" class="btn btn-soft" onclick="openLiveCamera()">🎥 Live Camera</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openLiveCamera()">🎥 Camera</button>
         </div>
       </div>
 
@@ -923,10 +906,7 @@
     <div class="two-col">
       <section class="card">
         <div class="card-head" style="margin-bottom:10px;">
-          <div>
-            <h2 class="card-title">➕ Add New Order</h2>
-            <p class="card-desc">Courier company is detected automatically from Tracking ID rules.</p>
-          </div>
+          <h2 class="card-title">➕ Add Order</h2>
           <span class="courier-preview" id="manualCourierPreview">Courier: Delhivery</span>
         </div>
 
@@ -962,7 +942,7 @@
         <div class="card-head" style="margin-bottom:10px;">
           <div>
             <h2 class="card-title">📤 Bulk Upload (CSV)</h2>
-            <p class="card-desc">Columns: <strong>name, tracking_id, pincode, dispatch_date</strong> (DD.MM.YYYY)</p>
+            <p class="card-desc">name, tracking_id, pincode, dispatch_date</p>
           </div>
           <button type="button" class="btn btn-soft btn-sm" onclick="downloadSampleCsv()">Sample CSV</button>
         </div>
@@ -989,10 +969,7 @@
     <!-- All Orders Table -->
     <section class="card">
       <div class="card-head">
-        <div>
-          <h2 class="card-title">📋 All Orders</h2>
-          <p class="card-desc">Click any field to edit and save automatically. Changing Tracking ID updates the Courier rule automatically.</p>
-        </div>
+        <h2 class="card-title">📋 All Orders</h2>
         <span class="count-pill" id="countPill">0 orders</span>
       </div>
 
@@ -1039,6 +1016,11 @@
         <button id="nextPageBtn" onclick="changePage(1)">Next &rarr;</button>
       </div>
     </section>
+
+    <div style="text-align:center;font-size:12px;color:var(--ink-muted);padding:6px 0;">
+      <button type="button" onclick="openSettingsModal()" style="background:none;border:none;color:var(--ink-muted);cursor:pointer;font-family:inherit;font-size:12px;text-decoration:underline;">AI Settings</button>
+      <span class="install-app-btn"> &bull; <button type="button" onclick="installAdminApp()" style="background:none;border:none;color:var(--ink-muted);cursor:pointer;font-family:inherit;font-size:12px;text-decoration:underline;">Install App</button></span>
+    </div>
   </div>
 </div>
 
@@ -1284,12 +1266,15 @@ function saveScannerPrefs() {
 
 function refreshEngineBadge() {
   const pill = document.getElementById("engineStatusPill");
+  if (!pill) return;
   if (getGeminiKey()) {
-    pill.textContent = "⚡ Scanner: AI Vision Active";
-    pill.classList.add("ai-on");
+    pill.title = "AI Vision Active (Click to edit)";
+    pill.style.borderColor = "#b7e4ca";
+    pill.style.background = "var(--green-bg)";
   } else {
-    pill.textContent = "⚡ Scanner: Free OCR + Barcode";
-    pill.classList.remove("ai-on");
+    pill.title = "AI Settings (Free OCR active)";
+    pill.style.borderColor = "";
+    pill.style.background = "";
   }
 }
 
@@ -2414,21 +2399,11 @@ function renderScanQueue() {
             </div>
           </div>
 
-          <div class="scan-footer">
-            <details class="ocr-debug">
-              <summary>View detected sticker text</summary>
-              <pre>${sanitize(item.rawDebug || "Scanning...")}</pre>
-            </details>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              ${item.needsAiHint && item.status !== "uploaded" ? `
-                <button type="button" class="btn btn-gold btn-sm" onclick="openSettingsModal()">
-                  ✍️ Handwritten / Unclear? Enable Gemini AI
-                </button>` : ""}
-              ${item.status !== "uploaded" && item.status !== "scanning" ? `
-                <button type="button" class="btn btn-primary btn-sm" onclick="uploadScanItem(${item.id}, false)">
-                  Confirm &amp; Upload Order
-                </button>` : ""}
-            </div>
+          <div class="scan-footer" style="justify-content:flex-end;">
+            ${item.status !== "uploaded" && item.status !== "scanning" ? `
+              <button type="button" class="btn btn-primary btn-sm" onclick="uploadScanItem(${item.id}, false)">
+                Confirm &amp; Upload Order
+              </button>` : ""}
           </div>
         </div>
       </div>`;
