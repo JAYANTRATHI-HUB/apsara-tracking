@@ -2225,25 +2225,33 @@ function handleParcelPhotos(event) {
 
 async function enqueueParcelFiles(files) {
   const created = [];
+  let failedCount = 0;
   for (const file of files) {
-    const id = scanIdCounter++;
-    const dataUrl = await fileToDataUrl(file);
-    const item = {
-      id,
-      dataUrl,
-      status: "scanning",
-      statusMsg: "Queued...",
-      customer_name: "",
-      tracking_id: "",
-      pincode: "",
-      phone: "",
-      dispatch_date: todayDDMMYYYY(),
-      courier: "Delhivery",
-      detectedCourierLabel: "",
-      rawDebug: ""
-    };
-    scanItems.unshift(item);
-    created.push(item);
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const id = scanIdCounter++;
+      const item = {
+        id,
+        dataUrl,
+        status: "scanning",
+        statusMsg: "Queued...",
+        customer_name: "",
+        tracking_id: "",
+        pincode: "",
+        phone: "",
+        dispatch_date: todayDDMMYYYY(),
+        courier: "Delhivery",
+        detectedCourierLabel: "",
+        rawDebug: ""
+      };
+      scanItems.unshift(item);
+      created.push(item);
+    } catch (_) {
+      failedCount++;
+    }
+  }
+  if (failedCount > 0) {
+    showStatus(`${failedCount} photo(s) could not be read — try JPG/PNG or Camera.`, true);
   }
   renderScanQueue();
   created.forEach(item => pendingFileJobs.push(item));
