@@ -1312,11 +1312,19 @@ async function testGeminiKey() {
     return;
   }
   statusEl.style.color = "var(--ink-muted)";
-  statusEl.textContent = "Testing connection with Google Gemini...";
+  statusEl.textContent = "Testing image vision connection with Google Gemini...";
   try {
+    // Build a tiny real 64x64 JPEG test image so we verify Vision (image input), not just text
+    const c = document.createElement("canvas");
+    c.width = 64; c.height = 64;
+    const cx = c.getContext("2d");
+    cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, 64, 64);
+    cx.fillStyle = "#111111"; cx.font = "bold 16px sans-serif"; cx.fillText("OK", 18, 38);
+    const testB64 = c.toDataURL("image/jpeg", 0.9).split(",")[1];
+
     const queue = [...(await discoverGeminiModels(key, true))];
     const tried = new Set();
-    let lastErr = null;
+    const errs = [];
     while (queue.length > 0) {
       const model = queue.shift();
       if (!model || tried.has(model)) continue;
@@ -1326,19 +1334,26 @@ async function testGeminiKey() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: "Reply with OK" }] }] })
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: "What 2 letters are in this image? Reply with just those 2 letters." },
+                { inlineData: { mimeType: "image/jpeg", data: testB64 } }
+              ]
+            }]
+          })
         }
       );
       if (res.ok) {
         cachedModelsKey = key;
         cachedWorkingModel = model;
         statusEl.style.color = "var(--green)";
-        statusEl.textContent = `✅ Connected! Active model: ${model}`;
+        statusEl.textContent = `✅ Vision Connected! Active model: ${model}`;
         return;
       }
       const errBody = await res.json().catch(() => ({}));
       const errMsg = errBody?.error?.message || `HTTP ${res.status}`;
-      lastErr = new Error(errMsg);
+      errs.push(`${model}: ${errMsg}`);
       const sug = errMsg.match(/models\/([a-z0-9._-]+)/gi);
       if (sug) {
         sug.map(s => s.replace(/^models\//i, ""))
@@ -1346,7 +1361,7 @@ async function testGeminiKey() {
           .forEach(m => queue.unshift(m));
       }
     }
-    throw lastErr || new Error("No working Gemini model found for this key");
+    throw new Error(errs[0] || "No working Gemini Vision model found for this key");
   } catch (err) {
     statusEl.style.color = "var(--red)";
     statusEl.textContent = "❌ Failed: " + (err && err.message ? err.message : err);
@@ -1377,8 +1392,8 @@ async function rescanPendingWithAi() {
     renderScanQueue();
     try {
       const imgEl = await loadImage(item.dataUrl);
-      const visionJpeg = buildVisionJpeg(imgEl);
-      const aiRes = await analyzeWithGemini(visionJpeg, getGeminiKey());
+      const visionInput = buildVisionInput(item.dataUrl, imgEl);
+      const aiRes = await analyzeWithGemini(visionInput, getGeminiKey(), imgEl);
       item.aiErrorMsg = "";
       item.customer_name = aiRes.customer_name;
       item.tracking_id = aiRes.tracking_id;
@@ -1689,6 +1704,19 @@ function buildVisionJpeg(img) {
   return canvas.toDataURL("image/jpeg", 0.88);
 }
 
+function buildVisionPng(img) {
+  const canvas = buildProcessedCanvas(img, false, 1400);
+  return canvas.toDataURL("image/png");
+}
+
+function buildVisionInput(originalDataUrl, img) {
+  const m = (originalDataUrl || "").match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
+  if (m && m[2] && m[2].length > 100 && m[2].length < 4200000) {
+    return originalDataUrl;
+  }
+  return buildVisionJpeg(img);
+}
+
 async function detectBarcodesFromCanvas(naturalCanvas, enhancedCanvas, imgEl) {
   const found = new Set();
 
@@ -1958,9 +1986,9 @@ async function discoverGeminiModels(geminiKey, forceRefresh = false) {
       ...supported.filter(n => /2\.5.*flash/i.test(n) && !/lite/i.test(n)),
       ...supported.filter(n => /flash/i.test(n) && !/3\.5|3\.|2\.5/i.test(n))
     ];
-    const unique = Array.from(new Set([...fallback, ...ranked]));
+    const unique = Array.from(new Set([...ranked, ...fallback]));
     cachedModelsKey = geminiKey;
-    cachedGeminiModels = unique.slice(0, 10);
+    cachedGeminiModels = unique.slice(0, 12);
     return cachedGeminiModels;
   } catch (err) {
     if (/API key|invalid|permission|denied|403|400/i.test(err.message || "")) throw err;
@@ -1968,9 +1996,14 @@ async function discoverGeminiModels(geminiKey, forceRefresh = false) {
   }
 }
 
-async function analyzeWithGemini(dataUrl, geminiKey) {
-  const base64 = dataUrl.split(",")[1];
-  const mime = (dataUrl.match(/^data:(.*?);base64/) || [null, "image/jpeg"])[1];
+async function analyzeWithGemini(dataUrl, geminiKey, imgEl = null) {
+  const candidatesDataUrls = [dataUrl];
+  if (imgEl) {
+    try {
+      const pngUrl = buildVisionPng(imgEl);
+      if (pngUrl && pngUrl !== dataUrl) candidatesDataUrls.push(pngUrl);
+    } catch (_) {}
+  }
 
   const prompt = `You are reading a real Indian parcel photo for "Apsara Fab".
 The photo contains:
@@ -1990,78 +2023,92 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
     ? [cachedWorkingModel, ...discovered]
     : [...discovered];
   const tried = new Set();
-  let lastErr = null;
+  const errorLog = [];
 
   while (queue.length > 0) {
     const model = queue.shift();
     if (!model || tried.has(model)) continue;
     tried.add(model);
 
-    for (const useJsonMime of [true, false]) {
-      const generationConfig = { temperature: 0.1 };
-      if (useJsonMime) generationConfig.responseMimeType = "application/json";
+    let modelImageFailed = false;
+    for (const imgUrl of candidatesDataUrls) {
+      const commaIdx = imgUrl.indexOf(",");
+      const base64 = commaIdx >= 0 ? imgUrl.slice(commaIdx + 1) : "";
+      const mimeMatch = imgUrl.match(/^data:([^;]+);base64/i);
+      const mime = (mimeMatch && mimeMatch[1] ? mimeMatch[1] : "image/jpeg").replace("image/jpg", "image/jpeg");
+      if (!base64 || base64.length < 100) continue;
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mime, data: base64 } }
-              ]
-            }],
-            generationConfig
-          })
-        }
-      );
+      for (const useJsonMime of [true, false]) {
+        const generationConfig = { temperature: 0.1 };
+        if (useJsonMime) generationConfig.responseMimeType = "application/json";
 
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        const errMsg = errBody?.error?.message || `HTTP ${res.status}`;
-        lastErr = new Error(`${model}: ${errMsg}`);
-        const sug = errMsg.match(/models\/([a-z0-9._-]+)/gi);
-        if (sug) {
-          sug.map(s => s.replace(/^models\//i, ""))
-            .filter(m => m !== model && !tried.has(m))
-            .forEach(m => queue.unshift(m));
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType: mime, data: base64 } }
+                ]
+              }],
+              generationConfig
+            })
+          }
+        );
+
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          const errMsg = errBody?.error?.message || `HTTP ${res.status}`;
+          errorLog.push(`${model}: ${errMsg}`);
+          const sug = errMsg.match(/models\/([a-z0-9._-]+)/gi);
+          if (sug) {
+            sug.map(s => s.replace(/^models\//i, ""))
+              .filter(m => m !== model && !tried.has(m))
+              .forEach(m => queue.unshift(m));
+          }
+          if (res.status === 400 && useJsonMime && /response_mime_type|json/i.test(errMsg)) {
+            continue;
+          }
+          if (/Unable to process input image/i.test(errMsg)) {
+            modelImageFailed = true;
+          }
+          break;
         }
-        if (res.status === 400 && useJsonMime && /response_mime_type|json/i.test(errMsg)) {
-          continue;
+
+        const json = await res.json();
+        const parts = json?.candidates?.[0]?.content?.parts || [];
+        const textParts = parts.filter(p => p && !p.thought && typeof p.text === "string").map(p => p.text);
+        const rawText = textParts.join("\n").trim();
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          errorLog.push(`${model}: Response had no JSON (${rawText.slice(0, 80)})`);
+          break;
         }
-        break;
+        const parsed = JSON.parse(jsonMatch[0]);
+        const tid = String(parsed.tracking_id || "").replace(/\s+/g, "").toUpperCase();
+        const rawCourier = String(parsed.courier_name || "").trim();
+
+        cachedModelsKey = geminiKey;
+        cachedWorkingModel = model;
+
+        return {
+          customer_name: String(parsed.customer_name || "").trim(),
+          tracking_id: tid,
+          pincode: String(parsed.pincode || "").replace(/\D/g, "").slice(0, 6),
+          dispatch_date: todayDDMMYYYY(),
+          courier: normalizeStickerCourier(rawCourier, tid),
+          detectedCourierLabel: rawCourier,
+          rawDebug: `[Gemini AI Vision: ${model}]\n` + jsonMatch[0]
+        };
       }
-
-      const json = await res.json();
-      const parts = json?.candidates?.[0]?.content?.parts || [];
-      const textParts = parts.filter(p => p && !p.thought && typeof p.text === "string").map(p => p.text);
-      const rawText = textParts.join("\n").trim();
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        lastErr = new Error(`${model}: Response had no JSON (${rawText.slice(0, 80)})`);
-        break;
-      }
-      const parsed = JSON.parse(jsonMatch[0]);
-      const tid = String(parsed.tracking_id || "").replace(/\s+/g, "").toUpperCase();
-      const rawCourier = String(parsed.courier_name || "").trim();
-
-      cachedModelsKey = geminiKey;
-      cachedWorkingModel = model;
-
-      return {
-        customer_name: String(parsed.customer_name || "").trim(),
-        tracking_id: tid,
-        pincode: String(parsed.pincode || "").replace(/\D/g, "").slice(0, 6),
-        dispatch_date: todayDDMMYYYY(),
-        courier: normalizeStickerCourier(rawCourier, tid),
-        detectedCourierLabel: rawCourier,
-        rawDebug: `[Gemini AI Vision: ${model}]\n` + jsonMatch[0]
-      };
+      if (!modelImageFailed) break;
     }
+    if (cachedWorkingModel === model) cachedWorkingModel = "";
   }
-  throw lastErr || new Error("Gemini scan failed");
+  throw new Error(errorLog.slice(0, 3).join(" | ") || "Gemini scan failed");
 }
 
 function handleParcelPhotos(event) {
@@ -2120,8 +2167,8 @@ async function processSingleParcelFile(file) {
       try {
         item.statusMsg = "Reading sticker with Gemini AI...";
         renderScanQueue();
-        const visionJpeg = buildVisionJpeg(imgEl);
-        const aiRes = await analyzeWithGemini(visionJpeg, geminiKey);
+        const visionInput = buildVisionInput(dataUrl, imgEl);
+        const aiRes = await analyzeWithGemini(visionInput, geminiKey, imgEl);
         const finalTid = barcodeTid || aiRes.tracking_id;
         item.customer_name = aiRes.customer_name;
         item.tracking_id = finalTid;
