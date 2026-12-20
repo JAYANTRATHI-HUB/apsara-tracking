@@ -785,14 +785,81 @@
 
   #globalStatus.show { opacity: 1; }
 
+  .sr-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
   @media (max-width: 900px) {
     .two-col { grid-template-columns: 1fr; }
   }
 
   @media (max-width: 640px) {
-    .scan-item { grid-template-columns: 1fr; }
-    .scan-thumb-wrap { max-width: 220px; aspect-ratio: 4 / 3; }
-    .card { padding: 18px 16px; }
+    .admin-nav-inner { padding: 10px 14px; }
+    .nav-title { font-size: 16px; }
+    .nav-sub { font-size: 11px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wrap { padding: 12px 12px 64px; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-card { padding: 11px 12px; border-radius: 13px; }
+    .stat-val { font-size: 19px; }
+    .card { padding: 16px 14px; border-radius: 18px; margin-bottom: 14px; }
+    .card-title { font-size: 16px; }
+    .dropzone { padding: 16px 12px; }
+    .dropzone-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .dropzone-actions .btn { width: 100%; min-height: 46px; font-size: 13.5px; padding: 10px 12px; }
+    .dropzone-actions button:last-child { grid-column: span 2; min-height: 42px; }
+    .scan-item { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
+    .scan-thumb-wrap { max-width: 100%; height: 180px; aspect-ratio: auto; background: #f2ede6; }
+    .scan-thumb { object-fit: contain; }
+    .scan-fields { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .scan-fields > div:first-child,
+    .scan-fields > div:nth-child(2) { grid-column: span 2; }
+    .scan-footer .btn { width: 100%; min-height: 44px; font-size: 14px; }
+    input, select, .edit-input { font-size: 16px !important; }
+    .filter-pills { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    .filter-pill { white-space: nowrap; flex-shrink: 0; }
+    /* Convert orders table to easy touch-friendly cards on mobile */
+    table, tbody { display: block; width: 100%; }
+    thead { display: none; }
+    tbody tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fcfaf7;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    tbody td {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 0;
+      border: none;
+    }
+    tbody td::before {
+      content: attr(data-label);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+    tbody td[data-full="1"] { grid-column: span 2; }
+    tbody td:last-child {
+      grid-column: span 2;
+      flex-direction: row;
+      justify-content: flex-end;
+      padding-top: 4px;
+      border-top: 1px dashed var(--line);
+    }
+    tbody td:last-child::before { content: ""; }
+    tbody td .edit-input { width: 100% !important; }
   }
 </style>
 </head>
@@ -887,13 +954,13 @@
           Take a parcel photo or drop sticker images here
         </div>
         <div class="dropzone-actions" style="margin-top:12px;">
-          <label class="btn btn-primary btn-sm" style="margin:0;text-transform:none;letter-spacing:0;color:#fff;">
+          <label class="btn btn-primary btn-sm" style="margin:0;position:relative;text-transform:none;letter-spacing:0;color:#fff;">
             📸 Take Photo
-            <input type="file" id="cameraCaptureInput" accept="image/*" capture="environment" style="display:none;" onchange="handleParcelPhotos(event)">
+            <input type="file" id="cameraCaptureInput" class="sr-file-input" accept="image/*" capture="environment" onchange="handleParcelPhotos(event)">
           </label>
-          <label class="btn btn-gold btn-sm" style="margin:0;text-transform:none;letter-spacing:0;color:#fff;">
+          <label class="btn btn-gold btn-sm" style="margin:0;position:relative;text-transform:none;letter-spacing:0;color:#fff;">
             🖼️ Upload Photo(s)
-            <input type="file" id="multiPhotoInput" accept="image/*" multiple style="display:none;" onchange="handleParcelPhotos(event)">
+            <input type="file" id="multiPhotoInput" class="sr-file-input" accept="image/*" multiple onchange="handleParcelPhotos(event)">
           </label>
           <button type="button" class="btn btn-soft btn-sm" onclick="openLiveCamera()">🎥 Camera</button>
         </div>
@@ -2096,32 +2163,64 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
   throw new Error(errorLog.slice(0, 3).join(" | ") || "Gemini scan failed");
 }
 
+const pendingFileJobs = [];
+let activeFileWorkers = 0;
+
 function handleParcelPhotos(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = "";
   if (!files.length) return;
-  files.forEach(processSingleParcelFile);
+  if (files.length > 1) {
+    showStatus(`Queued ${files.length} parcel photos for scanning...`);
+  }
+  enqueueParcelFiles(files);
+}
+
+async function enqueueParcelFiles(files) {
+  const created = [];
+  for (const file of files) {
+    const id = scanIdCounter++;
+    const dataUrl = await fileToDataUrl(file);
+    const item = {
+      id,
+      dataUrl,
+      status: "scanning",
+      statusMsg: "Queued...",
+      customer_name: "",
+      tracking_id: "",
+      pincode: "",
+      dispatch_date: todayDDMMYYYY(),
+      courier: "Delhivery",
+      detectedCourierLabel: "",
+      rawDebug: ""
+    };
+    scanItems.unshift(item);
+    created.push(item);
+  }
+  renderScanQueue();
+  created.forEach(item => pendingFileJobs.push(item));
+  drainFileQueue();
+}
+
+function drainFileQueue() {
+  const MAX_CONCURRENT = 2;
+  while (activeFileWorkers < MAX_CONCURRENT && pendingFileJobs.length > 0) {
+    const item = pendingFileJobs.shift();
+    activeFileWorkers++;
+    processScanItem(item).finally(() => {
+      activeFileWorkers--;
+      drainFileQueue();
+    });
+  }
 }
 
 async function processSingleParcelFile(file) {
-  const id = scanIdCounter++;
-  const dataUrl = await fileToDataUrl(file);
+  await enqueueParcelFiles([file]);
+}
 
-  const item = {
-    id,
-    dataUrl,
-    status: "scanning",
-    statusMsg: "Reading sticker & address...",
-    customer_name: "",
-    tracking_id: "",
-    pincode: "",
-    dispatch_date: todayDDMMYYYY(),
-    courier: "Delhivery",
-    detectedCourierLabel: "",
-    rawDebug: ""
-  };
-
-  scanItems.unshift(item);
+async function processScanItem(item) {
+  const dataUrl = item.dataUrl;
+  item.statusMsg = "Reading sticker & address...";
   renderScanQueue();
 
   try {
@@ -2584,19 +2683,19 @@ function renderTable() {
     const uploaded = o.upload_date ? new Date(o.upload_date).toLocaleDateString() : "—";
     return `
       <tr>
-        <td><input class="edit-input" value="${sanitize(o.customer_name)}"
+        <td data-label="Customer Name" data-full="1"><input class="edit-input" value="${sanitize(o.customer_name)}"
              onchange="saveEdit(${o.id}, 'customer_name', this.value)" style="width:140px;"></td>
-        <td><input class="edit-input" value="${sanitize(o.tracking_id)}"
+        <td data-label="Tracking ID" data-full="1"><input class="edit-input" value="${sanitize(o.tracking_id)}"
              onchange="saveEdit(${o.id}, 'tracking_id', this.value)" style="width:150px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></td>
-        <td><input class="edit-input" list="courierOptions" value="${sanitize(resolveCourier(o))}"
+        <td data-label="Courier"><input class="edit-input" list="courierOptions" value="${sanitize(resolveCourier(o))}"
              onchange="saveEdit(${o.id}, 'Courier_Company', this.value.trim())" style="width:145px;"></td>
-        <td><input class="edit-input" value="${sanitize(o.pincode)}"
+        <td data-label="Pincode"><input class="edit-input" value="${sanitize(o.pincode)}"
              onchange="saveEdit(${o.id}, 'pincode', this.value)" style="width:76px;"></td>
-        <td><input class="edit-input" value="${sanitize(o.dispatch_date)}"
+        <td data-label="Dispatch Date"><input class="edit-input" value="${sanitize(o.dispatch_date)}"
              onchange="saveEdit(${o.id}, 'dispatch_date', this.value)" style="width:105px;" placeholder="DD.MM.YYYY"></td>
-        <td><input class="edit-input" type="number" step="0.01" value="${o.weight ?? ''}"
+        <td data-label="Weight"><input class="edit-input" type="number" step="0.01" value="${o.weight ?? ''}"
              onchange="saveEdit(${o.id}, 'weight', this.value ? parseFloat(this.value) : null)" style="width:68px;"></td>
-        <td style="white-space:nowrap;color:var(--ink-muted);font-size:12px;">${uploaded}</td>
+        <td data-label="Uploaded" style="white-space:nowrap;color:var(--ink-muted);font-size:12px;">${uploaded}</td>
         <td><button class="icon-btn danger" title="Delete" onclick="deleteOrder(${o.id})">🗑️</button></td>
       </tr>`;
   }).join("");
