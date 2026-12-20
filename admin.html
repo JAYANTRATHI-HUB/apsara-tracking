@@ -1560,6 +1560,13 @@ async function addOrder() {
     return;
   }
 
+  if (isDuplicateTracking(tracking)) {
+    const existing = findOrderByTracking(tracking);
+    msgEl.textContent = `Tracking ID already on website (${existing.customer_name || "Existing"}).`;
+    msgEl.className = "inline-msg err";
+    return;
+  }
+
   btn.disabled = true;
   btn.textContent = "Adding...";
 
@@ -1648,10 +1655,32 @@ async function uploadCsv() {
   if (csvParsedRows.length === 0) return;
   const btn = document.getElementById("csvUploadBtn");
   const msgEl = document.getElementById("csvMsg");
+
+  const seenInCsv = new Set();
+  const uniqueRows = [];
+  let skippedDup = 0;
+
+  for (const row of csvParsedRows) {
+    const key = String(row.tracking_id || "").trim().toLowerCase();
+    if (!key) continue;
+    if (isDuplicateTracking(key) || seenInCsv.has(key)) {
+      skippedDup++;
+      continue;
+    }
+    seenInCsv.add(key);
+    uniqueRows.push(row);
+  }
+
+  if (uniqueRows.length === 0) {
+    msgEl.textContent = "All rows already exist on the website (duplicate Tracking IDs).";
+    msgEl.className = "inline-msg err";
+    return;
+  }
+
   btn.disabled = true;
   btn.textContent = "Uploading...";
 
-  const { error } = await supabaseClient.from("tracking_orders").insert(csvParsedRows);
+  const { error } = await supabaseClient.from("tracking_orders").insert(uniqueRows);
 
   btn.disabled = false;
   btn.textContent = "Upload All Rows";
@@ -1662,7 +1691,7 @@ async function uploadCsv() {
     return;
   }
 
-  msgEl.textContent = csvParsedRows.length + " orders uploaded ✓";
+  msgEl.textContent = uniqueRows.length + " orders uploaded ✓" + (skippedDup ? ` (${skippedDup} duplicate IDs skipped)` : "");
   msgEl.className = "inline-msg ok";
   csvParsedRows = [];
   document.getElementById("csvFile").value = "";
