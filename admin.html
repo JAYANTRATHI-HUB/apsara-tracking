@@ -1450,6 +1450,7 @@ async function rescanPendingWithAi() {
       item.customer_name = aiRes.customer_name;
       item.tracking_id = aiRes.tracking_id;
       item.pincode = aiRes.pincode;
+      item.phone = aiRes.phone || "";
       item.dispatch_date = aiRes.dispatch_date;
       item.courier = aiRes.courier;
       item.detectedCourierLabel = aiRes.detectedCourierLabel;
@@ -1992,10 +1993,24 @@ function parseStickerText(rawText, barcodes) {
   candidates.sort((a, b) => b.score - a.score || a.idx - b.idx);
   const customer_name = candidates[0] ? candidates[0].name : "";
 
+  // Extract Customer 10-digit Mobile (ignore courier sticker lines and text after "From"/"Form")
+  let phone = "";
+  for (const line of lines) {
+    const beforeSender = line.replace(/\b(?:from|form)\b.*$/i, "");
+    if (/(?:tirupati|anjani|maruti|kukas|magob|surat|apsara\s*fab|atfb)/i.test(beforeSender)) continue;
+    const stripped = beforeSender.replace(/(?:\+91|0)[\s-]?([6-9]\d{9})/g, "$1");
+    const m = stripped.match(/\b([6-9]\d{9})\b/);
+    if (m && (!tracking_id || !tracking_id.includes(m[1]))) {
+      phone = m[1];
+      break;
+    }
+  }
+
   return {
     customer_name,
     tracking_id,
     pincode,
+    phone,
     dispatch_date: todayDDMMYYYY(),
     courier: normalizeStickerCourier(detectedCourierLabel, tracking_id),
     detectedCourierLabel
@@ -2059,15 +2074,16 @@ async function analyzeWithGemini(dataUrl, geminiKey, imgEl = null) {
 
   const prompt = `You are reading a real Indian parcel photo for "Apsara Fab".
 The photo contains:
-1. A courier sticker (e.g., Shree Tirupati, Delhivery, Ekart, India Post, Shree Maruti, Shree Anjani, The Professional Couriers). Do NOT rely on scanning the barcode bars — read the PRINTED Tracking/Docket/AWB number written on the sticker (e.g., 122900253010, 41731411676695, 26103200626742, 1910530973, JPR503349201, ESAP..., SHCP...). IMPORTANT: Courier stickers also show an office phone number like "M- 97731 39127" or "PH: 9352849011" — DO NOT treat those as tracking_id!
-2. A paper address slip (either HANDWRITTEN or PRINTED, often without "To:" — the recipient's name is usually the first line). Ignore any "From" / "Form -" / "Apsara Fab" / "Atfb" sender text, and ignore any marker-written numbers or weighing scale numbers (do NOT extract weight).
+1. A courier sticker (e.g., Shree Tirupati, Delhivery, Ekart, India Post, Shree Maruti, Shree Anjani, The Professional Couriers). Do NOT rely on scanning the barcode bars — read the PRINTED Tracking/Docket/AWB number written on the sticker (e.g., 122900253010, 41731411676695, 26103200626742, 1910530973, JPR503349201, ESAP..., SHCP...). IMPORTANT: Courier stickers also show an office phone number like "M- 97731 39127" or "PH: 9352849011" — DO NOT treat those as tracking_id or customer phone!
+2. A paper address slip (either HANDWRITTEN or PRINTED, often without "To:" — the recipient's name is usually the first line). Extract recipient name, 6-digit pincode, and recipient 10-digit mobile number if written. Ignore any "From" / "Form -" / "Apsara Fab" / "Atfb" sender name or sender phone, and ignore any marker-written numbers or weighing scale numbers (do NOT extract weight).
 
 Return ONLY a valid JSON object (no markdown, no extra text) with these exact keys:
 {
   "customer_name": "recipient full name (empty string if unreadable)",
   "tracking_id": "printed tracking/AWB/docket number on the sticker (uppercase, no spaces, empty string if unreadable)",
   "courier_name": "courier company name printed on the sticker",
-  "pincode": "6-digit destination delivery pincode (empty string if unreadable)"
+  "pincode": "6-digit destination delivery pincode (empty string if unreadable)",
+  "phone": "recipient 10-digit mobile number (digits only, no +91, empty string if not shown)"
 }`;
 
   const discovered = await discoverGeminiModels(geminiKey);
@@ -2142,6 +2158,7 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
         const parsed = JSON.parse(jsonMatch[0]);
         const tid = String(parsed.tracking_id || "").replace(/\s+/g, "").toUpperCase();
         const rawCourier = String(parsed.courier_name || "").trim();
+        const rawPhone = String(parsed.phone || "").replace(/\D/g, "").slice(-10);
 
         cachedModelsKey = geminiKey;
         cachedWorkingModel = model;
@@ -2150,6 +2167,7 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
           customer_name: String(parsed.customer_name || "").trim(),
           tracking_id: tid,
           pincode: String(parsed.pincode || "").replace(/\D/g, "").slice(0, 6),
+          phone: /^[6-9]\d{9}$/.test(rawPhone) ? rawPhone : "",
           dispatch_date: todayDDMMYYYY(),
           courier: normalizeStickerCourier(rawCourier, tid),
           detectedCourierLabel: rawCourier,
@@ -2189,6 +2207,7 @@ async function enqueueParcelFiles(files) {
       customer_name: "",
       tracking_id: "",
       pincode: "",
+      phone: "",
       dispatch_date: todayDDMMYYYY(),
       courier: "Delhivery",
       detectedCourierLabel: "",
@@ -2236,6 +2255,7 @@ async function processScanItem(item) {
       item.tracking_id = barcodeTid;
       item.customer_name = existingOrder.customer_name || "";
       item.pincode = existingOrder.pincode || "";
+      item.phone = getLocalPhone(barcodeTid);
       item.dispatch_date = existingOrder.dispatch_date || todayDDMMYYYY();
       item.courier = resolveCourier(existingOrder);
       item.status = "duplicate";
@@ -2257,7 +2277,9 @@ async function processScanItem(item) {
         item.customer_name = aiRes.customer_name;
         item.tracking_id = finalTid;
         item.pincode = aiRes.pincode;
+        item.phone = aiRes.phone || "";
         item.dispatch_date = aiRes.dispatch_date;
+        if (item.phone && finalTid) saveLocalPhone(finalTid, item.phone);
         item.courier = normalizeStickerCourier(aiRes.detectedCourierLabel, finalTid);
         item.detectedCourierLabel = aiRes.detectedCourierLabel;
         item.rawDebug = (barcodes.length ? "Barcodes decoded: " + barcodes.join(", ") + "\n" : "") + aiRes.rawDebug;
@@ -2311,7 +2333,9 @@ async function runLocalOcr(item, ocrCanvas, barcodes, prefixNote) {
   item.customer_name = parsed.customer_name;
   item.tracking_id = parsed.tracking_id;
   item.pincode = parsed.pincode;
+  item.phone = parsed.phone || "";
   item.dispatch_date = parsed.dispatch_date;
+  if (item.phone && item.tracking_id) saveLocalPhone(item.tracking_id, item.phone);
   item.courier = parsed.courier;
   item.detectedCourierLabel = parsed.detectedCourierLabel;
   item.needsAiHint = !getGeminiKey() && (!parsed.customer_name || conf < 55);
@@ -2354,11 +2378,14 @@ async function uploadScanItem(id, isAuto = false) {
   const tracking = (item.tracking_id || "").trim();
   const pincode = (item.pincode || "").trim();
   const dispatch = (item.dispatch_date || "").trim();
+  const phoneClean = String(item.phone || "").replace(/\D/g, "").slice(-10);
 
   if (!name || !tracking || !pincode) {
     showStatus("Name, Tracking ID & Pincode are required to upload.", true);
     return;
   }
+
+  if (phoneClean) saveLocalPhone(tracking, phoneClean);
 
   if (isDuplicateTracking(tracking)) {
     item.status = "duplicate";
@@ -2496,9 +2523,18 @@ function renderScanQueue() {
                      placeholder="DD.MM.YYYY"
                      oninput="updateScanField(${item.id}, 'dispatch_date', this.value)">
             </div>
+            <div>
+              <label>Customer Phone (Msg)</label>
+              <input type="tel" maxlength="13" value="${sanitize(item.phone)}"
+                     placeholder="10-digit mobile"
+                     oninput="updateScanField(${item.id}, 'phone', this.value);renderScanQueueActionsOnly(${item.id})">
+            </div>
           </div>
 
-          <div class="scan-footer" style="justify-content:flex-end;">
+          <div class="scan-footer" style="justify-content:space-between;gap:8px;">
+            <div id="scanMsgBtns_${item.id}" style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${buildNotifyButtonsHtml(item.phone, item.customer_name, item.tracking_id, item.courier, item.pincode, item.dispatch_date)}
+            </div>
             ${item.status !== "uploaded" && item.status !== "scanning" ? `
               <button type="button" class="btn btn-primary btn-sm" onclick="uploadScanItem(${item.id}, false)">
                 Confirm &amp; Upload Order
@@ -2609,6 +2645,58 @@ async function saveEdit(id, field, value) {
   }
 }
 
+function getPhonesMap() {
+  try { return JSON.parse(localStorage.getItem("apsara_phones_map") || "{}"); }
+  catch (_) { return {}; }
+}
+
+function getLocalPhone(trackingId) {
+  const key = String(trackingId || "").trim().toUpperCase();
+  return key ? (getPhonesMap()[key] || "") : "";
+}
+
+function saveLocalPhone(trackingId, phone) {
+  const key = String(trackingId || "").trim().toUpperCase();
+  const clean = String(phone || "").replace(/\D/g, "").slice(-10);
+  if (!key || clean.length !== 10) return;
+  const map = getPhonesMap();
+  map[key] = clean;
+  localStorage.setItem("apsara_phones_map", JSON.stringify(map));
+}
+
+function buildDispatchText(name, trackingId, courier, pincode, dispatchDate) {
+  const trackUrl = `https://jayantrathi-hub.github.io/apsara-tracking/?q=${encodeURIComponent(trackingId || "")}`;
+  return (
+    `Hello ${name || "Customer"},\n` +
+    `Your Apsara Fab parcel has been dispatched!\n\n` +
+    `Tracking ID: ${trackingId || "N/A"}\n` +
+    `Courier: ${courier || "N/A"}\n` +
+    `Pincode: ${pincode || "N/A"}\n` +
+    `Dispatch Date: ${dispatchDate || todayDDMMYYYY()}\n\n` +
+    `Track here: ${trackUrl}`
+  );
+}
+
+function buildNotifyButtonsHtml(phone, name, trackingId, courier, pincode, dispatchDate) {
+  const cleanPhone = String(phone || "").replace(/\D/g, "").slice(-10);
+  if (cleanPhone.length !== 10) return "";
+  const msg = buildDispatchText(name, trackingId, courier, pincode, dispatchDate);
+  const waHref = `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(msg)}`;
+  const smsHref = `sms:+91${cleanPhone}?&body=${encodeURIComponent(msg)}`;
+  return `
+    <a href="${waHref}" target="_blank" rel="noopener" class="btn btn-green btn-sm">💬 WhatsApp</a>
+    <a href="${smsHref}" class="btn btn-soft btn-sm">📩 SMS</a>
+  `;
+}
+
+function renderScanQueueActionsOnly(id) {
+  const item = scanItems.find(s => s.id === id);
+  const box = document.getElementById("scanMsgBtns_" + id);
+  if (!item || !box) return;
+  if (item.phone && item.tracking_id) saveLocalPhone(item.phone ? item.tracking_id : "", item.phone);
+  box.innerHTML = buildNotifyButtonsHtml(item.phone, item.customer_name, item.tracking_id, item.courier, item.pincode, item.dispatch_date);
+}
+
 function renderFilterPills() {
   const container = document.getElementById("courierFilterPills");
   if (!container) return;
@@ -2617,10 +2705,10 @@ function renderFilterPills() {
     const c = resolveCourier(o);
     if (c) set.add(c);
   });
-  const list = ["ALL", ...Array.from(set)];
+  const list = ["ALL", "__TODAY__", ...Array.from(set)];
   if (!list.includes(activeCourierFilter)) activeCourierFilter = "ALL";
   container.innerHTML = list.map(c => {
-    const label = c === "ALL" ? "All Couriers" : sanitize(c);
+    const label = c === "ALL" ? "All Couriers" : (c === "__TODAY__" ? "Today's Orders" : sanitize(c));
     const active = activeCourierFilter === c ? " active" : "";
     return `<button type="button" class="filter-pill${active}" data-courier="${sanitize(c)}" onclick="setCourierFilter(this.dataset.courier, this)">${label}</button>`;
   }).join("");
@@ -2636,8 +2724,11 @@ function setCourierFilter(courier, btn) {
 
 function getFiltered() {
   const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  const todayStr = todayDDMMYYYY();
   return allOrders.filter(o => {
-    if (activeCourierFilter !== "ALL" && resolveCourier(o) !== activeCourierFilter) {
+    if (activeCourierFilter === "__TODAY__") {
+      if ((o.dispatch_date || "").trim() !== todayStr) return false;
+    } else if (activeCourierFilter !== "ALL" && resolveCourier(o) !== activeCourierFilter) {
       return false;
     }
     if (!q) return true;
@@ -2681,22 +2772,27 @@ function renderTable() {
 
   tbody.innerHTML = pageItems.map(o => {
     const uploaded = o.upload_date ? new Date(o.upload_date).toLocaleDateString() : "—";
+    const courierVal = resolveCourier(o);
+    const savedPhone = getLocalPhone(o.tracking_id);
+    const waBtn = savedPhone
+      ? `<a href="https://wa.me/91${savedPhone}?text=${encodeURIComponent(buildDispatchText(o.customer_name, o.tracking_id, courierVal, o.pincode, o.dispatch_date))}" target="_blank" rel="noopener" class="icon-btn" title="Send WhatsApp">💬</a>`
+      : "";
     return `
       <tr>
         <td data-label="Customer Name" data-full="1"><input class="edit-input" value="${sanitize(o.customer_name)}"
              onchange="saveEdit(${o.id}, 'customer_name', this.value)" style="width:140px;"></td>
         <td data-label="Tracking ID" data-full="1"><input class="edit-input" value="${sanitize(o.tracking_id)}"
              onchange="saveEdit(${o.id}, 'tracking_id', this.value)" style="width:150px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></td>
-        <td data-label="Courier"><input class="edit-input" list="courierOptions" value="${sanitize(resolveCourier(o))}"
+        <td data-label="Courier"><input class="edit-input" list="courierOptions" value="${sanitize(courierVal)}"
              onchange="saveEdit(${o.id}, 'Courier_Company', this.value.trim())" style="width:145px;"></td>
         <td data-label="Pincode"><input class="edit-input" value="${sanitize(o.pincode)}"
              onchange="saveEdit(${o.id}, 'pincode', this.value)" style="width:76px;"></td>
         <td data-label="Dispatch Date"><input class="edit-input" value="${sanitize(o.dispatch_date)}"
              onchange="saveEdit(${o.id}, 'dispatch_date', this.value)" style="width:105px;" placeholder="DD.MM.YYYY"></td>
-        <td data-label="Weight"><input class="edit-input" type="number" step="0.01" value="${o.weight ?? ''}"
+        <td data-label="Weight"><input class="edit-input" type="number" step="0.001" value="${o.weight ?? ''}"
              onchange="saveEdit(${o.id}, 'weight', this.value ? parseFloat(this.value) : null)" style="width:68px;"></td>
         <td data-label="Uploaded" style="white-space:nowrap;color:var(--ink-muted);font-size:12px;">${uploaded}</td>
-        <td><button class="icon-btn danger" title="Delete" onclick="deleteOrder(${o.id})">🗑️</button></td>
+        <td>${waBtn}<button class="icon-btn danger" title="Delete" onclick="deleteOrder(${o.id})">🗑️</button></td>
       </tr>`;
   }).join("");
 }
