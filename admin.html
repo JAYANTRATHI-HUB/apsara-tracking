@@ -765,6 +765,71 @@
     object-fit: cover;
   }
 
+  .bulk-drop {
+    border: 2px dashed var(--line-strong);
+    background: #fcfaf7;
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .bulk-drop.dragover { border-color: var(--plum); background: #f8f1f5; }
+  .bulk-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 12px 0 10px;
+  }
+  .bulk-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .bulk-pill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-soft);
+    color: var(--ink);
+  }
+  .bulk-pill.ok { background: var(--green-bg); color: var(--green); }
+  .bulk-pill.dup { background: var(--amber-bg); color: var(--amber); }
+  .bulk-preview-scroll {
+    max-height: 360px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+  }
+  .bulk-preview-scroll table { font-size: 12.5px; }
+  .bulk-preview-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #faf7f2;
+    border-bottom: 1px solid var(--line);
+  }
+  .bulk-row-dup { background: #fff9ee; opacity: 0.78; }
+  .badge-ready {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--green-bg);
+    color: var(--green);
+    white-space: nowrap;
+  }
+  .badge-dup {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--amber-bg);
+    color: var(--amber);
+    white-space: nowrap;
+  }
+
   #globalStatus {
     position: fixed;
     bottom: 22px;
@@ -860,6 +925,14 @@
     }
     tbody td:last-child::before { content: ""; }
     tbody td .edit-input { width: 100% !important; }
+    .bulk-preview-scroll table { display: table; width: max-content; min-width: 100%; }
+    .bulk-preview-scroll thead { display: table-header-group; }
+    .bulk-preview-scroll tbody { display: table-row-group; width: auto; }
+    .bulk-preview-scroll tbody tr { display: table-row; margin: 0; border-radius: 0; padding: 0; background: transparent; border: none; }
+    .bulk-preview-scroll tbody td { display: table-cell; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+    .bulk-preview-scroll tbody td::before { content: none !important; }
+    .bulk-preview-scroll tbody td:last-child { padding-top: 7px; border-top: none; }
+    .bulk-preview-scroll tbody td .edit-input { width: auto !important; font-size: 13px !important; }
   }
 </style>
 </head>
@@ -1005,28 +1078,63 @@
         </div>
       </section>
 
-      <section class="card">
+      <section class="card" id="bulkUploadCard">
         <div class="card-head" style="margin-bottom:10px;">
           <div>
-            <h2 class="card-title">📤 Bulk Upload (CSV)</h2>
-            <p class="card-desc">name, tracking_id, pincode, dispatch_date</p>
+            <h2 class="card-title">📊 Bulk Upload (Excel / CSV)</h2>
+            <p class="card-desc">DATE, AWB, NAME, MO, PIN CODE, WEIGHT, PARTY (.xlsx / .xls / .csv)</p>
           </div>
           <button type="button" class="btn btn-soft btn-sm" onclick="downloadSampleCsv()">Sample CSV</button>
         </div>
 
-        <input type="file" id="csvFile" accept=".csv" onchange="handleCsvSelect(event)">
+        <div class="bulk-drop" id="excelDropzone">
+          <div style="font-size:13px;font-weight:600;color:var(--ink-muted);margin-bottom:10px;">
+            Excel sheet (.xlsx / .xls) ya CSV yahan daalein — upload se pehle poori list dikhegi
+          </div>
+          <label class="btn btn-primary btn-sm" style="margin:0;cursor:pointer;color:#fff;text-transform:none;letter-spacing:0;">
+            📂 Choose Excel / CSV File
+            <input type="file" id="csvFile" class="sr-file-input" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onchange="handleCsvSelect(event)">
+          </label>
+          <span id="excelFileName" style="display:block;margin-top:8px;font-size:12px;color:var(--ink-muted);"></span>
+        </div>
+
         <div id="csvPreviewWrap" style="display:none;margin-top:14px;">
-          <p style="font-size:13px;color:var(--ink-muted);margin:0 0 8px;">
-            <strong id="csvCount">0</strong> rows ready. Preview (first 5):
-          </p>
-          <div style="overflow-x:auto;">
+          <div class="bulk-summary">
+            <div class="bulk-pills">
+              <span class="bulk-pill" id="bulkTotalPill">0 rows</span>
+              <span class="bulk-pill ok" id="bulkReadyPill">0 new ready</span>
+              <span class="bulk-pill dup" id="bulkDupPill" style="display:none;">0 duplicates skipped</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:5px;margin:0;font-size:12px;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer;">
+                <input type="checkbox" id="bulkOnlyNewToggle" onchange="renderBulkPreview()"> Show New Only
+              </label>
+            </div>
+          </div>
+
+          <div class="bulk-preview-scroll">
             <table>
-              <thead><tr><th>Name</th><th>Tracking ID</th><th>Pincode</th><th>Date</th></tr></thead>
+              <thead>
+                <tr>
+                  <th style="width:32px;"><input type="checkbox" id="bulkSelectAllChk" checked onchange="toggleAllBulkRows(this.checked)" title="Select / deselect all new rows"></th>
+                  <th>#</th>
+                  <th>Customer Name</th>
+                  <th>Tracking / AWB</th>
+                  <th>Courier</th>
+                  <th>Mobile</th>
+                  <th>Pincode</th>
+                  <th>Dispatch Date</th>
+                  <th>Party / Wt</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
               <tbody id="csvPreviewBody"></tbody>
             </table>
           </div>
-          <div class="row-actions">
-            <button class="btn btn-primary" id="csvUploadBtn" onclick="uploadCsv()">Upload All Rows</button>
+
+          <div class="row-actions" style="margin-top:12px;">
+            <button type="button" class="btn btn-green" id="csvUploadBtn" onclick="uploadCsv()">✅ Confirm &amp; Upload (0)</button>
+            <button type="button" class="btn btn-soft" onclick="clearBulkPreview()">Cancel</button>
             <span id="csvMsg" class="inline-msg"></span>
           </div>
         </div>
@@ -1191,6 +1299,7 @@ let COURIER_RULES = {
   "1229": "Tirupati Courier",
   "SHCP": "Ekart",
   "ESAP": "Ekart",
+  "ESAC": "Ekart",
   "C": "Indian Post"
 };
 
@@ -1535,6 +1644,9 @@ async function loadOrders() {
   updateStats();
   renderFilterPills();
   renderTable();
+  if (typeof csvParsedRows !== "undefined" && csvParsedRows.length > 0) {
+    renderBulkPreview();
+  }
 }
 
 function updateManualCourierPreview() {
@@ -1601,101 +1713,410 @@ async function addOrder() {
   loadOrders();
 }
 
-/* ---------- CSV UPLOAD ---------- */
+/* ---------- EXCEL & CSV BULK UPLOAD ---------- */
+
+let xlsxReadyPromise = null;
+
+function ensureXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!xlsxReadyPromise) {
+    xlsxReadyPromise = loadScriptOnce("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js")
+      .catch(() => loadScriptOnce("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"))
+      .then(() => window.XLSX || null);
+  }
+  return xlsxReadyPromise;
+}
 
 function downloadSampleCsv() {
-  const csv = "name,tracking_id,pincode,dispatch_date\nMahesh Sharma,ESAP0000201493,302001," + todayDDMMYYYY() + "\n";
+  const csv =
+    "DATE,AWB,NAME,MO,PIN CODE,WEIGHT,PARTY\n" +
+    todayDDMMYYYY() + ",ESAP0000201493,Mahesh Sharma,9876543210,302001,0.75,AB\n";
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "apsara-orders-sample.csv";
+  a.download = "apsara-dispatch-sample.csv";
   a.click();
 }
 
-function handleCsvSelect(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-
-  Papa.parse(file, {
-    header: true,
-    skipEmptyLines: true,
-    transformHeader: h => h.trim().toLowerCase(),
-    complete: function(results) {
-      csvParsedRows = results.data.map(row => {
-        const tid = (row.tracking_id || row.tracking || "").trim();
-        return {
-          customer_name: (row.name || row.customer_name || "").trim(),
-          tracking_id: tid,
-          pincode: (row.pincode || "").trim(),
-          dispatch_date: (row.dispatch_date || "").trim(),
-          Courier_Company: getCourier(tid)
-        };
-      }).filter(r => r.customer_name && r.tracking_id);
-
-      document.getElementById("csvCount").textContent = csvParsedRows.length;
-      document.getElementById("csvPreviewWrap").style.display = "block";
-
-      const previewBody = document.getElementById("csvPreviewBody");
-      previewBody.innerHTML = csvParsedRows.slice(0, 5).map(r => `
-        <tr>
-          <td>${sanitize(r.customer_name)}</td>
-          <td>${sanitize(r.tracking_id)}</td>
-          <td>${sanitize(r.pincode)}</td>
-          <td>${sanitize(r.dispatch_date)}</td>
-        </tr>`).join("");
-
-      const csvMsg = document.getElementById("csvMsg");
-      csvMsg.textContent = "";
-      csvMsg.className = "inline-msg";
-    }
-  });
+function cleanExcelDate(val) {
+  if (val === null || val === undefined || val === "") return todayDDMMYYYY();
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    const dd = String(val.getDate()).padStart(2, "0");
+    const mm = String(val.getMonth() + 1).padStart(2, "0");
+    const yyyy = val.getFullYear();
+    return `${dd}.${mm}.${yyyy}`;
+  }
+  if (typeof val === "number" && val > 20000 && val < 90000) {
+    const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+    const dd = String(d.getUTCDate()).padStart(2, "0");
+    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const yyyy = d.getUTCFullYear();
+    return `${dd}.${mm}.${yyyy}`;
+  }
+  const s = String(val).trim();
+  const ymd = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (ymd) return `${ymd[3].padStart(2, "0")}.${ymd[2].padStart(2, "0")}.${ymd[1]}`;
+  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+  if (dmy) {
+    const yr = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+    return `${dmy[1].padStart(2, "0")}.${dmy[2].padStart(2, "0")}.${yr}`;
+  }
+  return s;
 }
 
+function cleanTrackingCell(val) {
+  if (val === null || val === undefined) return "";
+  if (typeof val === "number") {
+    return Number.isFinite(val) ? String(Math.trunc(val)) : "";
+  }
+  return String(val).replace(/[\r\n\t]+/g, "").trim();
+}
+
+function cleanPhoneCell(val) {
+  const digits = String(val ?? "").replace(/\D/g, "");
+  if (digits.length < 10) return "";
+  const ten = digits.slice(-10);
+  return /^[6-9]\d{9}$/.test(ten) ? ten : "";
+}
+
+function cleanPincodeCell(val) {
+  let s = String(val ?? "").replace(/\s+/g, "").replace(/\.0+$/, "");
+  const m = s.match(/\d{6}/);
+  return m ? m[0] : s;
+}
+
+function cleanWeightCell(val) {
+  if (val === null || val === undefined || String(val).trim() === "") return null;
+  const n = parseFloat(String(val).replace(/[^\d.]/g, ""));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) / 1000 : null;
+}
+
+function normalizeColHeader(h) {
+  return String(h ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function mapRowColumns(headers) {
+  const norm = headers.map(normalizeColHeader);
+  const findIdx = (aliases) => norm.findIndex(h => aliases.includes(h));
+  const awbIdx = findIdx(["awb", "awbno", "awbnumber", "trackingid", "tracking", "trackingno", "trackingnumber", "lr", "lrno", "docket", "docketno", "waybill"]);
+  const nameIdx = findIdx(["name", "customername", "customer", "consignee", "consigneename", "receivername"]);
+  const dateIdx = findIdx(["date", "dispatchdate", "dispatchedon", "bookingdate", "shipdate", "dispatch"]);
+  const phoneIdx = findIdx(["mo", "mobile", "mobileno", "mobilenumber", "phone", "phoneno", "contact", "contactno", "whatsapp"]);
+  const pinIdx = findIdx(["pincode", "pin", "postalcode", "zip", "zipcode"]);
+  const wtIdx = findIdx(["weight", "wt", "kgs", "kg"]);
+  const partyIdx = findIdx(["party", "partyname", "client"]);
+  return { awbIdx, nameIdx, dateIdx, phoneIdx, pinIdx, wtIdx, partyIdx };
+}
+
+function extractRowsFromMatrix(matrix) {
+  if (!Array.isArray(matrix) || matrix.length === 0) return [];
+  let headerRowIdx = -1;
+  let colMap = null;
+  for (let i = 0; i < Math.min(matrix.length, 10); i++) {
+    const map = mapRowColumns(matrix[i] || []);
+    if (map.awbIdx >= 0 && map.nameIdx >= 0) {
+      headerRowIdx = i;
+      colMap = map;
+      break;
+    }
+  }
+  if (headerRowIdx < 0 || !colMap) return [];
+
+  const parsed = [];
+  for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+    const row = matrix[r];
+    if (!Array.isArray(row)) continue;
+    const trackingId = cleanTrackingCell(row[colMap.awbIdx]);
+    const customerName = String(row[colMap.nameIdx] ?? "").replace(/\s+/g, " ").trim();
+    if (!trackingId || !customerName) continue;
+
+    parsed.push({
+      customer_name: customerName,
+      tracking_id: trackingId,
+      pincode: colMap.pinIdx >= 0 ? cleanPincodeCell(row[colMap.pinIdx]) : "",
+      dispatch_date: colMap.dateIdx >= 0 ? cleanExcelDate(row[colMap.dateIdx]) : todayDDMMYYYY(),
+      Courier_Company: getCourier(trackingId),
+      weight: colMap.wtIdx >= 0 ? cleanWeightCell(row[colMap.wtIdx]) : null,
+      phone: colMap.phoneIdx >= 0 ? cleanPhoneCell(row[colMap.phoneIdx]) : "",
+      party: colMap.partyIdx >= 0 ? String(row[colMap.partyIdx] ?? "").trim() : "",
+      checked: true,
+      dupReason: ""
+    });
+  }
+  return parsed;
+}
+
+function recomputeBulkDuplicateFlags() {
+  const seenInSheet = new Set();
+  for (const row of csvParsedRows) {
+    const key = String(row.tracking_id || "").trim().toLowerCase();
+    if (!key) {
+      row.dupReason = "Missing AWB";
+      row.checked = false;
+      continue;
+    }
+    if (isDuplicateTracking(key)) {
+      row.dupReason = "Already on website";
+      row.checked = false;
+      continue;
+    }
+    if (seenInSheet.has(key)) {
+      row.dupReason = "Duplicate in sheet";
+      row.checked = false;
+      continue;
+    }
+    seenInSheet.add(key);
+    row.dupReason = "";
+  }
+}
+
+function setBulkRows(rows, fileLabel) {
+  csvParsedRows = rows;
+  recomputeBulkDuplicateFlags();
+
+  const fileEl = document.getElementById("excelFileName");
+  if (fileEl) fileEl.textContent = fileLabel ? `Selected: ${fileLabel}` : "";
+
+  const wrap = document.getElementById("csvPreviewWrap");
+  const msgEl = document.getElementById("csvMsg");
+  msgEl.textContent = "";
+  msgEl.className = "inline-msg";
+
+  if (csvParsedRows.length === 0) {
+    wrap.style.display = "none";
+    msgEl.textContent = "Could not find columns (AWB / Tracking ID and NAME) in this file.";
+    msgEl.className = "inline-msg err";
+    return;
+  }
+
+  wrap.style.display = "block";
+  renderBulkPreview();
+}
+
+function updateBulkUploadButtonCount() {
+  const selectedNew = csvParsedRows.filter(r => !r.dupReason && r.checked).length;
+  const btn = document.getElementById("csvUploadBtn");
+  if (btn) {
+    btn.disabled = selectedNew === 0;
+    btn.textContent = `✅ Confirm & Upload (${selectedNew})`;
+  }
+}
+
+function toggleBulkRow(idx, checked) {
+  const row = csvParsedRows[idx];
+  if (!row || row.dupReason) return;
+  row.checked = checked;
+  updateBulkUploadButtonCount();
+}
+
+function updateBulkRowCourier(idx, val) {
+  const row = csvParsedRows[idx];
+  if (!row) return;
+  row.Courier_Company = String(val || "").trim() || getCourier(row.tracking_id);
+}
+
+function updateBulkRowName(idx, val) {
+  const row = csvParsedRows[idx];
+  if (!row) return;
+  const clean = String(val || "").replace(/\s+/g, " ").trim();
+  if (clean) row.customer_name = clean;
+}
+
+function toggleAllBulkRows(checked) {
+  csvParsedRows.forEach(r => {
+    if (!r.dupReason) r.checked = checked;
+  });
+  renderBulkPreview();
+}
+
+function clearBulkPreview() {
+  csvParsedRows = [];
+  document.getElementById("csvFile").value = "";
+  const fileEl = document.getElementById("excelFileName");
+  if (fileEl) fileEl.textContent = "";
+  document.getElementById("csvPreviewWrap").style.display = "none";
+  const msgEl = document.getElementById("csvMsg");
+  msgEl.textContent = "";
+  msgEl.className = "inline-msg";
+}
+
+function renderBulkPreview() {
+  recomputeBulkDuplicateFlags();
+  const total = csvParsedRows.length;
+  const newRows = csvParsedRows.filter(r => !r.dupReason);
+  const dupCount = total - newRows.length;
+
+  document.getElementById("bulkTotalPill").textContent = `${total} total row${total === 1 ? "" : "s"}`;
+  document.getElementById("bulkReadyPill").textContent = `${newRows.length} new ready`;
+  const dupPill = document.getElementById("bulkDupPill");
+  if (dupCount > 0) {
+    dupPill.style.display = "inline-block";
+    dupPill.textContent = `${dupCount} duplicate${dupCount === 1 ? "" : "s"} skipped`;
+  } else {
+    dupPill.style.display = "none";
+  }
+
+  const onlyNew = Boolean(document.getElementById("bulkOnlyNewToggle")?.checked);
+  const previewBody = document.getElementById("csvPreviewBody");
+  const rowsHtml = csvParsedRows.map((r, idx) => {
+    if (onlyNew && r.dupReason) return "";
+    const isDup = Boolean(r.dupReason);
+    const wtPart = [r.party ? sanitize(r.party) : "", r.weight ? `${r.weight} kg` : ""].filter(Boolean).join(" • ") || "—";
+    const statusHtml = isDup
+      ? `<span class="badge-dup">${sanitize(r.dupReason)}</span>`
+      : `<span class="badge-ready">Ready ✓</span>`;
+    return `
+      <tr class="${isDup ? "bulk-row-dup" : ""}">
+        <td><input type="checkbox" ${!isDup && r.checked ? "checked" : ""} ${isDup ? "disabled" : ""} onchange="toggleBulkRow(${idx}, this.checked)"></td>
+        <td style="color:var(--ink-muted);font-weight:600;">${idx + 1}</td>
+        <td><input class="edit-input" value="${sanitize(r.customer_name)}" ${isDup ? "disabled" : ""} onchange="updateBulkRowName(${idx}, this.value)" style="min-width:140px;padding:4px 7px;font-size:12px;"></td>
+        <td style="font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap;">${sanitize(r.tracking_id)}</td>
+        <td><input class="edit-input" list="courierOptions" value="${sanitize(r.Courier_Company)}" ${isDup ? "disabled" : ""} onchange="updateBulkRowCourier(${idx}, this.value)" style="width:128px;padding:4px 7px;font-size:12px;"></td>
+        <td style="font-size:12px;white-space:nowrap;">${sanitize(r.phone || "—")}</td>
+        <td style="font-size:12px;white-space:nowrap;">${sanitize(r.pincode || "—")}</td>
+        <td style="font-size:12px;white-space:nowrap;">${sanitize(r.dispatch_date || "—")}</td>
+        <td style="font-size:11.5px;color:var(--ink-muted);white-space:nowrap;">${wtPart}</td>
+        <td>${statusHtml}</td>
+      </tr>`;
+  }).join("");
+
+  previewBody.innerHTML = rowsHtml || `<tr><td colspan="10" style="text-align:center;padding:18px;color:var(--ink-muted);">All rows in this file are already uploaded on the website.</td></tr>`;
+
+  const selectAllEl = document.getElementById("bulkSelectAllChk");
+  if (selectAllEl) {
+    selectAllEl.checked = newRows.length > 0 && newRows.every(r => r.checked);
+  }
+  updateBulkUploadButtonCount();
+}
+
+async function processSpreadsheetFile(file) {
+  if (!file) return;
+  const fileEl = document.getElementById("excelFileName");
+  const msgEl = document.getElementById("csvMsg");
+  msgEl.textContent = "";
+  msgEl.className = "inline-msg";
+  if (fileEl) fileEl.textContent = `Reading ${file.name}...`;
+
+  const isCsv = /\.csv$/i.test(file.name);
+  if (isCsv) {
+    Papa.parse(file, {
+      header: false,
+      skipEmptyLines: true,
+      complete: function(results) {
+        const rows = extractRowsFromMatrix(results.data || []);
+        setBulkRows(rows, `${file.name} (${rows.length} rows)`);
+      },
+      error: function() {
+        if (fileEl) fileEl.textContent = "";
+        showStatus("Could not read CSV file.", true);
+      }
+    });
+    return;
+  }
+
+  try {
+    const XLSXLib = await ensureXlsx();
+    if (!XLSXLib) throw new Error("Excel reader library could not load. Check internet connection.");
+    const buf = await file.arrayBuffer();
+    const wb = XLSXLib.read(buf, { type: "array", cellDates: true });
+    let combined = [];
+    const matchedSheets = [];
+    for (const sheetName of wb.SheetNames || []) {
+      const sheet = wb.Sheets[sheetName];
+      if (!sheet) continue;
+      const matrix = XLSXLib.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
+      const rows = extractRowsFromMatrix(matrix);
+      if (rows.length > 0) {
+        combined = combined.concat(rows);
+        matchedSheets.push(sheetName);
+      }
+    }
+    const label = matchedSheets.length
+      ? `${file.name} • ${matchedSheets.join(", ")} (${combined.length} rows)`
+      : file.name;
+    setBulkRows(combined, label);
+    if (combined.length > 0) {
+      showStatus(`Loaded ${combined.length} orders from ${file.name} — review & confirm below.`);
+    } else {
+      showStatus("No valid AWB + NAME rows found in Excel file.", true);
+    }
+  } catch (err) {
+    if (fileEl) fileEl.textContent = "";
+    showStatus("Excel read failed: " + (err && err.message ? err.message : "Unsupported file"), true);
+  }
+}
+
+function handleCsvSelect(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  processSpreadsheetFile(file);
+}
+
+(function setupExcelDropzone() {
+  const dz = document.getElementById("excelDropzone");
+  if (!dz) return;
+  ["dragenter", "dragover"].forEach(ev => dz.addEventListener(ev, e => {
+    e.preventDefault();
+    dz.classList.add("dragover");
+  }));
+  ["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, e => {
+    e.preventDefault();
+    dz.classList.remove("dragover");
+  }));
+  dz.addEventListener("drop", e => {
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length > 0) processSpreadsheetFile(files[0]);
+  });
+})();
+
 async function uploadCsv() {
-  if (csvParsedRows.length === 0) return;
+  recomputeBulkDuplicateFlags();
+  const selectedRows = csvParsedRows.filter(r => !r.dupReason && r.checked);
+  const skippedDup = csvParsedRows.filter(r => Boolean(r.dupReason)).length;
   const btn = document.getElementById("csvUploadBtn");
   const msgEl = document.getElementById("csvMsg");
 
-  const seenInCsv = new Set();
-  const uniqueRows = [];
-  let skippedDup = 0;
-
-  for (const row of csvParsedRows) {
-    const key = String(row.tracking_id || "").trim().toLowerCase();
-    if (!key) continue;
-    if (isDuplicateTracking(key) || seenInCsv.has(key)) {
-      skippedDup++;
-      continue;
-    }
-    seenInCsv.add(key);
-    uniqueRows.push(row);
-  }
-
-  if (uniqueRows.length === 0) {
-    msgEl.textContent = "All rows already exist on the website (duplicate Tracking IDs).";
+  if (selectedRows.length === 0) {
+    msgEl.textContent = "All rows already exist on the website (duplicate Tracking IDs) or none selected.";
     msgEl.className = "inline-msg err";
     return;
   }
 
   btn.disabled = true;
-  btn.textContent = "Uploading...";
+  const dbRows = selectedRows.map(r => ({
+    customer_name: r.customer_name,
+    tracking_id: r.tracking_id,
+    pincode: r.pincode || null,
+    dispatch_date: r.dispatch_date || todayDDMMYYYY(),
+    Courier_Company: r.Courier_Company || getCourier(r.tracking_id),
+    weight: r.weight ?? null
+  }));
 
-  const { error } = await supabaseClient.from("tracking_orders").insert(uniqueRows);
-
-  btn.disabled = false;
-  btn.textContent = "Upload All Rows";
-
-  if (error) {
-    msgEl.textContent = "Error: " + error.message;
-    msgEl.className = "inline-msg err";
-    return;
+  const CHUNK_SIZE = 50;
+  let uploadedCount = 0;
+  for (let i = 0; i < dbRows.length; i += CHUNK_SIZE) {
+    const chunk = dbRows.slice(i, i + CHUNK_SIZE);
+    btn.textContent = `Uploading ${Math.min(i + chunk.length, dbRows.length)}/${dbRows.length}...`;
+    const { error } = await supabaseClient.from("tracking_orders").insert(chunk);
+    if (error) {
+      btn.disabled = false;
+      updateBulkUploadButtonCount();
+      msgEl.textContent = `Error after ${uploadedCount} rows: ${error.message}`;
+      msgEl.className = "inline-msg err";
+      if (uploadedCount > 0) loadOrders();
+      return;
+    }
+    selectedRows.slice(i, i + CHUNK_SIZE).forEach(r => {
+      if (r.phone) saveLocalPhone(r.tracking_id, r.phone);
+    });
+    uploadedCount += chunk.length;
   }
 
-  msgEl.textContent = uniqueRows.length + " orders uploaded ✓" + (skippedDup ? ` (${skippedDup} duplicate IDs skipped)` : "");
+  btn.disabled = false;
+  showStatus(`${uploadedCount} orders uploaded ✓`);
+  clearBulkPreview();
+  msgEl.textContent = `${uploadedCount} orders uploaded ✓` + (skippedDup ? ` (${skippedDup} duplicate IDs skipped)` : "");
   msgEl.className = "inline-msg ok";
-  csvParsedRows = [];
-  document.getElementById("csvFile").value = "";
-  document.getElementById("csvPreviewWrap").style.display = "none";
   loadOrders();
 }
 
