@@ -853,7 +853,7 @@ async function searchOrder() {
   try {
     const { data, error } = await supabaseClient
       .from("tracking_orders")
-      .select("*")
+      .select("id,customer_name,tracking_id,tracking_link,upload_date,pincode,dispatch_date,Courier_Company")
       .range(0, 19999);
 
     if (error) {
