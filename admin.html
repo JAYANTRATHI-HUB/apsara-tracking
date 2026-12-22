@@ -1629,17 +1629,24 @@ function isDuplicateTracking(trackingId) {
 }
 
 async function loadOrders() {
-  const { data, error } = await supabaseClient
-    .from("tracking_orders")
-    .select("*")
-    .range(0, 19999)
-    .order("id", { ascending: false });
+  const pageSize = 1000;
+  const collected = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabaseClient
+      .from("tracking_orders")
+      .select("*")
+      .order("id", { ascending: false })
+      .range(from, from + pageSize - 1);
 
-  if (error) {
-    showStatus("Failed to load orders: " + error.message, true);
-    return;
+    if (error) {
+      showStatus("Failed to load orders: " + error.message, true);
+      return;
+    }
+    const rows = data || [];
+    collected.push(...rows);
+    if (rows.length < pageSize) break;
   }
-  allOrders = data || [];
+  allOrders = collected;
   currentPage = 1;
   updateStats();
   renderFilterPills();
@@ -1652,6 +1659,13 @@ async function loadOrders() {
 function updateManualCourierPreview() {
   const val = document.getElementById("f_tracking").value.trim();
   document.getElementById("manualCourierPreview").textContent = "Courier: " + getCourier(val);
+}
+
+function normalizeWeightInt(val) {
+  if (val === null || val === undefined || String(val).trim() === "") return null;
+  const n = parseFloat(String(val));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Number.isInteger(n) ? n : Math.round(n * 1000);
 }
 
 async function addOrder() {
@@ -1688,7 +1702,7 @@ async function addOrder() {
     pincode: pincode,
     dispatch_date: dispatch || null,
     Courier_Company: getCourier(tracking),
-    weight: weightRaw ? parseFloat(weightRaw) : null
+    weight: normalizeWeightInt(weightRaw)
   };
 
   const { error } = await supabaseClient.from("tracking_orders").insert([payload]);
@@ -1782,7 +1796,9 @@ function cleanPhoneCell(val) {
 function cleanPincodeCell(val) {
   let s = String(val ?? "").replace(/\s+/g, "").replace(/\.0+$/, "");
   const m = s.match(/\d{6}/);
-  return m ? m[0] : s;
+  if (m) return m[0];
+  const digits = s.replace(/\D/g, "");
+  return digits.length === 6 ? digits : "";
 }
 
 function cleanWeightCell(val) {
@@ -3105,11 +3121,28 @@ async function deleteOrder(id) {
 
 async function saveEdit(id, field, value) {
   const item = allOrders.find(o => o.id === id);
+  let cleanVal = value;
+  if (field === "weight") {
+    cleanVal = normalizeWeightInt(value);
+  } else if (field === "tracking_id") {
+    cleanVal = String(value || "").trim();
+    if (!cleanVal) {
+      showStatus("Tracking ID cannot be empty.", true);
+      renderTable();
+      return;
+    }
+    const dup = allOrders.find(o => o.id !== id && String(o.tracking_id || "").trim().toLowerCase() === cleanVal.toLowerCase());
+    if (dup) {
+      showStatus(`Duplicate Tracking ID (${dup.customer_name || "Existing"})`, true);
+      renderTable();
+      return;
+    }
+  }
   const payload = {};
-  payload[field] = value;
+  payload[field] = cleanVal;
   if (field === "tracking_id") {
-    if (hasExplicitPrefixRule(value) || !item || !item.Courier_Company || item.Courier_Company === "Delhivery") {
-      payload.Courier_Company = getCourier(value);
+    if (hasExplicitPrefixRule(cleanVal) || !item || !item.Courier_Company || item.Courier_Company === "Delhivery") {
+      payload.Courier_Company = getCourier(cleanVal);
     }
   }
   const { error } = await supabaseClient.from("tracking_orders").update(payload).eq("id", id);
@@ -3119,7 +3152,7 @@ async function saveEdit(id, field, value) {
   }
   showStatus("Saved ✓");
   if (item) {
-    item[field] = value;
+    item[field] = cleanVal;
     if (payload.Courier_Company) item.Courier_Company = payload.Courier_Company;
   }
   updateStats();

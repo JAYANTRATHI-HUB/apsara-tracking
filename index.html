@@ -851,20 +851,28 @@ async function searchOrder() {
   resultDiv.innerHTML = `<div class="skeleton"></div>`;
 
   try {
-    const { data, error } = await supabaseClient
-      .from("tracking_orders")
-      .select("id,customer_name,tracking_id,tracking_link,upload_date,pincode,dispatch_date,Courier_Company")
-      .range(0, 19999);
+    const pageSize = 1000;
+    const data = [];
+    for (let from = 0; ; from += pageSize) {
+      const { data: rows, error } = await supabaseClient
+        .from("tracking_orders")
+        .select("id,customer_name,tracking_id,tracking_link,upload_date,pincode,dispatch_date,Courier_Company")
+        .order("id", { ascending: false })
+        .range(from, from + pageSize - 1);
 
-    if (error) {
-      resultDiv.innerHTML = `
-        <div class="state-card">
-          <div class="state-icon">⚠️</div>
-          <h3>Unable to reach tracking server</h3>
-          <p>Please try again in a moment or message us directly on WhatsApp.</p>
-          <a href="https://wa.me/${WHATSAPP_NUMBER}" target="_blank" rel="noopener" class="action-btn btn-whatsapp" style="display:inline-flex;flex:none;">Contact on WhatsApp</a>
-        </div>`;
-      return;
+      if (error) {
+        resultDiv.innerHTML = `
+          <div class="state-card">
+            <div class="state-icon">⚠️</div>
+            <h3>Unable to reach tracking server</h3>
+            <p>Please try again in a moment or message us directly on WhatsApp.</p>
+            <a href="https://wa.me/${WHATSAPP_NUMBER}" target="_blank" rel="noopener" class="action-btn btn-whatsapp" style="display:inline-flex;flex:none;">Contact on WhatsApp</a>
+          </div>`;
+        return;
+      }
+      const batch = rows || [];
+      data.push(...batch);
+      if (batch.length < pageSize) break;
     }
 
     const isPin = /^\d{4,6}$/.test(value);
