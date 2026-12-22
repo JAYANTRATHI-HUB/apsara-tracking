@@ -2088,8 +2088,7 @@ async function uploadCsv() {
     tracking_id: r.tracking_id,
     pincode: r.pincode || null,
     dispatch_date: r.dispatch_date || todayDDMMYYYY(),
-    Courier_Company: r.Courier_Company || getCourier(r.tracking_id),
-    weight: r.weight ?? null
+    Courier_Company: r.Courier_Company || getCourier(r.tracking_id)
   }));
 
   const CHUNK_SIZE = 50;
