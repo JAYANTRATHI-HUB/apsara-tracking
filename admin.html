@@ -1092,8 +1092,8 @@
             Excel sheet (.xlsx / .xls) ya CSV yahan daalein — upload se pehle poori list dikhegi
           </div>
           <label class="btn btn-primary btn-sm" style="margin:0;cursor:pointer;color:#fff;text-transform:none;letter-spacing:0;">
-            📂 Choose Excel / CSV File
-            <input type="file" id="csvFile" class="sr-file-input" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onchange="handleCsvSelect(event)">
+            📂 Choose Excel / CSV File(s)
+            <input type="file" id="csvFile" class="sr-file-input" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" multiple onchange="handleCsvSelect(event)">
           </label>
           <span id="excelFileName" style="display:block;margin-top:8px;font-size:12px;color:var(--ink-muted);"></span>
         </div>
@@ -1931,6 +1931,7 @@ function toggleAllBulkRows(checked) {
 
 function clearBulkPreview() {
   csvParsedRows = [];
+  loadedSpreadsheetLabels = [];
   document.getElementById("csvFile").value = "";
   const fileEl = document.getElementById("excelFileName");
   if (fileEl) fileEl.textContent = "";
@@ -1989,67 +1990,93 @@ function renderBulkPreview() {
   updateBulkUploadButtonCount();
 }
 
-async function processSpreadsheetFile(file) {
-  if (!file) return;
+async function readSingleSpreadsheet(file) {
+  if (/\.csv$/i.test(file.name)) {
+    return new Promise((resolve, reject) => {
+      Papa.parse(file, {
+        header: false,
+        skipEmptyLines: true,
+        complete: results => resolve({
+          rows: extractRowsFromMatrix(results.data || []),
+          label: file.name
+        }),
+        error: () => reject(new Error(`Could not read ${file.name}`))
+      });
+    });
+  }
+  const XLSXLib = await ensureXlsx();
+  if (!XLSXLib) throw new Error("Excel reader library could not load. Check internet connection.");
+  const buf = await file.arrayBuffer();
+  const wb = XLSXLib.read(buf, { type: "array", cellDates: true });
+  let combined = [];
+  const matchedSheets = [];
+  for (const sheetName of wb.SheetNames || []) {
+    const sheet = wb.Sheets[sheetName];
+    if (!sheet) continue;
+    const matrix = XLSXLib.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
+    const rows = extractRowsFromMatrix(matrix);
+    if (rows.length > 0) {
+      combined = combined.concat(rows);
+      matchedSheets.push(sheetName);
+    }
+  }
+  return {
+    rows: combined,
+    label: matchedSheets.length ? `${file.name} (${matchedSheets.join(", ")})` : file.name
+  };
+}
+
+let loadedSpreadsheetLabels = [];
+
+async function processSpreadsheetFiles(fileList, append = false) {
+  const files = Array.from(fileList || []).filter(f => /\.(xlsx|xls|csv)$/i.test(f.name) || /excel|spreadsheet|csv/i.test(f.type));
+  if (!files.length) return;
+
   const fileEl = document.getElementById("excelFileName");
   const msgEl = document.getElementById("csvMsg");
   msgEl.textContent = "";
   msgEl.className = "inline-msg";
-  if (fileEl) fileEl.textContent = `Reading ${file.name}...`;
+  if (fileEl) fileEl.textContent = `Reading ${files.length} file${files.length === 1 ? "" : "s"}...`;
 
-  const isCsv = /\.csv$/i.test(file.name);
-  if (isCsv) {
-    Papa.parse(file, {
-      header: false,
-      skipEmptyLines: true,
-      complete: function(results) {
-        const rows = extractRowsFromMatrix(results.data || []);
-        setBulkRows(rows, `${file.name} (${rows.length} rows)`);
-      },
-      error: function() {
-        if (fileEl) fileEl.textContent = "";
-        showStatus("Could not read CSV file.", true);
+  let mergedRows = append ? [...csvParsedRows] : [];
+  let labels = append ? [...loadedSpreadsheetLabels] : [];
+  const errors = [];
+
+  for (const file of files) {
+    try {
+      const res = await readSingleSpreadsheet(file);
+      if (res.rows.length > 0) {
+        mergedRows = mergedRows.concat(res.rows);
+        labels.push(`${res.label}: ${res.rows.length}`);
+      } else {
+        errors.push(`${file.name} (no AWB + NAME rows)`);
       }
-    });
-    return;
+    } catch (err) {
+      errors.push(`${file.name} (${err && err.message ? err.message : "failed"})`);
+    }
   }
 
-  try {
-    const XLSXLib = await ensureXlsx();
-    if (!XLSXLib) throw new Error("Excel reader library could not load. Check internet connection.");
-    const buf = await file.arrayBuffer();
-    const wb = XLSXLib.read(buf, { type: "array", cellDates: true });
-    let combined = [];
-    const matchedSheets = [];
-    for (const sheetName of wb.SheetNames || []) {
-      const sheet = wb.Sheets[sheetName];
-      if (!sheet) continue;
-      const matrix = XLSXLib.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false });
-      const rows = extractRowsFromMatrix(matrix);
-      if (rows.length > 0) {
-        combined = combined.concat(rows);
-        matchedSheets.push(sheetName);
-      }
-    }
-    const label = matchedSheets.length
-      ? `${file.name} • ${matchedSheets.join(", ")} (${combined.length} rows)`
-      : file.name;
-    setBulkRows(combined, label);
-    if (combined.length > 0) {
-      showStatus(`Loaded ${combined.length} orders from ${file.name} — review & confirm below.`);
-    } else {
-      showStatus("No valid AWB + NAME rows found in Excel file.", true);
-    }
-  } catch (err) {
-    if (fileEl) fileEl.textContent = "";
-    showStatus("Excel read failed: " + (err && err.message ? err.message : "Unsupported file"), true);
+  loadedSpreadsheetLabels = labels;
+  const summaryLabel = labels.length
+    ? `${labels.length} file${labels.length === 1 ? "" : "s"} • ${labels.join(" | ")}`
+    : "";
+  setBulkRows(mergedRows, summaryLabel);
+
+  if (mergedRows.length > 0) {
+    showStatus(`Loaded ${mergedRows.length} rows from ${files.length} file(s) — review & confirm below.`);
+  } else if (errors.length) {
+    showStatus("Could not read files: " + errors.join(", "), true);
+  } else {
+    showStatus("No valid AWB + NAME rows found in selected file(s).", true);
   }
 }
 
 function handleCsvSelect(event) {
-  const file = event.target.files && event.target.files[0];
-  if (!file) return;
-  processSpreadsheetFile(file);
+  const files = Array.from(event.target.files || []);
+  event.target.value = "";
+  if (!files.length) return;
+  const shouldAppend = csvParsedRows.length > 0;
+  processSpreadsheetFiles(files, shouldAppend);
 }
 
 (function setupExcelDropzone() {
@@ -2065,7 +2092,7 @@ function handleCsvSelect(event) {
   }));
   dz.addEventListener("drop", e => {
     const files = Array.from(e.dataTransfer?.files || []);
-    if (files.length > 0) processSpreadsheetFile(files[0]);
+    if (files.length > 0) processSpreadsheetFiles(files, csvParsedRows.length > 0);
   });
 })();
 
