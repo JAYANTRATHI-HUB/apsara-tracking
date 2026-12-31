@@ -1281,6 +1281,14 @@
             <input id="f_weight" type="number" step="0.01" placeholder="e.g. 1.2">
           </div>
           <div>
+            <label for="f_vendor">Vendor (Billing)</label>
+            <select id="f_vendor" onchange="setActiveUploadVendor(this.value)">
+              <option value="tirupati">Tirupati Courier</option>
+              <option value="girdhari">Girdhari Courier</option>
+              <option value="manish">Manish Kalla Courier</option>
+            </select>
+          </div>
+          <div>
             <label for="f_codAmount">COD Amount (₹) — if COD</label>
             <input id="f_codAmount" type="number" step="1" min="0" placeholder="Leave blank if Prepaid">
           </div>
@@ -1523,6 +1531,15 @@
           <button type="button" class="filter-pill" onclick="setCodVendorFilter('tirupati', this)">🟠 Tirupati Courier</button>
           <button type="button" class="filter-pill" onclick="setCodVendorFilter('girdhari', this)">🟣 Girdhari Courier</button>
           <button type="button" class="filter-pill" onclick="setCodVendorFilter('manish', this)">🔵 Manish Kalla Courier</button>
+        </div>
+
+        <div style="margin:10px 0 14px;padding:10px 12px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:12.5px;font-weight:700;color:#92400e;">💵 Naya COD Parcel Upload Karna Hai? Vendor chunein:</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-soft btn-sm" style="border-color:#f59e0b;color:#92400e;" onclick="startCodUploadForVendor('tirupati')">🟠 + Tirupati COD</button>
+            <button type="button" class="btn btn-soft btn-sm" style="border-color:#f59e0b;color:#92400e;" onclick="startCodUploadForVendor('girdhari')">🟣 + Girdhari COD</button>
+            <button type="button" class="btn btn-soft btn-sm" style="border-color:#f59e0b;color:#92400e;" onclick="startCodUploadForVendor('manish')">🔵 + Manish Kalla COD</button>
+          </div>
         </div>
 
         <div class="bill-kpis">
@@ -2274,13 +2291,14 @@ async function addOrder() {
   btn.disabled = true;
   btn.textContent = "Adding...";
 
+  const selectedVendor = document.getElementById("f_vendor")?.value || activeUploadVendor;
   const payload = {
     customer_name: name,
     tracking_id: tracking,
     pincode: pincode,
     dispatch_date: dispatch || null,
     Courier_Company: getCourier(tracking),
-    tracking_link: encodeOrderMeta({ vendor: activeUploadVendor, isCod: isCodOrder, codAmount: codAmt }),
+    tracking_link: encodeOrderMeta({ vendor: selectedVendor, isCod: isCodOrder, codAmount: codAmt }),
     weight: weightToGrams(weightRaw)
   };
 
@@ -3691,6 +3709,15 @@ function renderScanQueue() {
                      oninput="updateScanField(${item.id}, 'weightKg', this.value)">
             </div>
             <div>
+              <label>Vendor (Billing)</label>
+              <select ${disabledAttr}
+                      onchange="updateScanField(${item.id}, 'vendor', this.value);renderScanQueue()">
+                <option value="tirupati" ${(item.vendor || activeUploadVendor) === "tirupati" ? "selected" : ""}>🟠 Tirupati Courier</option>
+                <option value="girdhari" ${(item.vendor || activeUploadVendor) === "girdhari" ? "selected" : ""}>🟣 Girdhari Courier</option>
+                <option value="manish" ${(item.vendor || activeUploadVendor) === "manish" ? "selected" : ""}>🔵 Manish Kalla</option>
+              </select>
+            </div>
+            <div>
               <label>Parcel Type / COD (₹)</label>
               <div style="display:flex;gap:6px;align-items:center;">
                 <label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:12px;text-transform:none;letter-spacing:0;white-space:nowrap;">
@@ -4203,6 +4230,8 @@ function setActiveUploadVendor(v) {
   if (b2) b2.textContent = "Vendor: " + label;
   if (b3) b3.textContent = "Vendor: " + label;
   if (b4) b4.textContent = "Vendor: " + (v === "manish" ? "Manish Kalla" : label.replace(" Courier", ""));
+  const fVendor = document.getElementById("f_vendor");
+  if (fVendor && fVendor.value !== v) fVendor.value = v;
 }
 
 function setActivePaymentMode(mode) {
@@ -4212,14 +4241,21 @@ function setActivePaymentMode(mode) {
   const cBtn = document.getElementById("payMode_cod");
   if (pBtn) pBtn.classList.toggle("active-prepaid", activePaymentMode === "prepaid");
   if (cBtn) cBtn.classList.toggle("active-cod", activePaymentMode === "cod");
-  const hint = document.getElementById("payModeHint");
+  const hint = document.getElementById("codModeHint") || document.getElementById("payModeHint");
   if (hint) {
     hint.textContent = activePaymentMode === "cod"
-      ? "COD active: photo/manual upload pe COD ₹ puchega aur COD Bill me jayega"
-      : "Prepaid active: normal vendor bill";
+      ? "💵 COD active: ab photo/manual upload pe COD ₹ puchega aur COD Bill me jayega"
+      : "Prepaid mode active — COD ke liye \"COD Parcel\" click karein";
   }
   const codRow = document.getElementById("manualCodRow");
   if (codRow) codRow.style.display = activePaymentMode === "cod" ? "block" : "none";
+}
+
+function startCodUploadForVendor(vendorKey) {
+  setActiveUploadVendor(vendorKey);
+  setActivePaymentMode("cod");
+  switchAdminPage("upload");
+  showStatus(`COD Upload ready for ${VENDOR_LABELS[vendorKey] || vendorKey} ✓`);
 }
 
 setActiveUploadVendor(activeUploadVendor);
@@ -4678,7 +4714,13 @@ function renderCodPage() {
       <td style="white-space:nowrap;">${sanitize(r.date)}</td>
       <td style="font-family:'JetBrains Mono',monospace;font-size:12px;">${sanitize(r.awb)}</td>
       <td>${sanitize(r.customer)}</td>
-      <td style="white-space:nowrap;">${sanitize(r.vendorLabel)}</td>
+      <td>
+        <select class="edit-input" onchange="updateOrderMeta(${r.id}, { vendor: this.value })" style="width:128px;padding:4px 6px;font-size:12px;">
+          <option value="tirupati" ${r.vendorKey === "tirupati" ? "selected" : ""}>Tirupati Courier</option>
+          <option value="girdhari" ${r.vendorKey === "girdhari" ? "selected" : ""}>Girdhari Courier</option>
+          <option value="manish" ${r.vendorKey === "manish" ? "selected" : ""}>Manish Kalla</option>
+        </select>
+      </td>
       <td style="white-space:nowrap;">${sanitize(r.zoneLabel)} (${sanitize(r.pincode)})</td>
       <td>${r.grams > 0 ? (r.grams / 1000).toFixed(2) + " kg" : "—"}</td>
       <td style="font-weight:600;color:${r.flagged ? "#b91c1c" : "var(--plum-deep)"};">${r.flagged ? "—" : `₹${r.amount.toLocaleString("en-IN")}`}</td>
