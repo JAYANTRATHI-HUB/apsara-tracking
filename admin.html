@@ -1173,16 +1173,16 @@
     <div id="page_upload" class="admin-page">
 
     <!-- Step 1: Click-First 3-Vendor Picker -->
-    <section class="card" id="vendorPickerCard" style="border:1.5px solid #e7d8e1;margin-bottom:16px;">
+    <section class="card" id="vendorPickerCard" style="border:1.5px solid #e7d8e1;margin-bottom:16px;transition:border-color 0.2s,box-shadow 0.2s;">
       <div class="card-head" style="margin-bottom:4px;align-items:center;">
         <div>
           <h2 class="card-title">🚚 Step 1: Pehle Courier Vendor Chunein</h2>
-          <p class="card-desc">Jis vendor ko parcel de rahe ho uspe click karo — phir neeche Photo ya Excel dono usi ke bill mein upload honge</p>
+          <p class="card-desc">Upload karne se pehle jis vendor ko parcel de rahe ho uspe click karein — bina vendor select kiye Photo ya Excel upload nahi hoga</p>
         </div>
-        <span class="vendor-badge" id="activeVendorBadge">Active: Tirupati Courier</span>
+        <span class="vendor-badge" id="activeVendorBadge" style="background:var(--red-bg);color:var(--red);border-color:#fecaca;">⚠️ Vendor Select Karein</span>
       </div>
       <div class="vendor-picker-grid">
-        <button type="button" class="vendor-pick-btn active" id="vendorBtn_tirupati" onclick="setActiveUploadVendor('tirupati')">
+        <button type="button" class="vendor-pick-btn" id="vendorBtn_tirupati" onclick="setActiveUploadVendor('tirupati')">
           <div class="vendor-pick-title">🟠 Tirupati Courier</div>
           <div class="vendor-pick-sub">Local 20/30 • Guj/Mum 30/40 • MH 50/60</div>
         </button>
@@ -1194,6 +1194,9 @@
           <div class="vendor-pick-title">🔵 Manish Kalla Courier</div>
           <div class="vendor-pick-sub">Rajasthan ₹50/kg • All Other ₹70/kg</div>
         </button>
+      </div>
+      <div id="vendorRequiredBanner" style="display:none;margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--red-bg);border:1px solid #fecaca;color:var(--red);font-size:13px;font-weight:700;">
+        ⚠️ Error: Pehle upar se Vendor select karein (Tirupati / Girdhari / Manish Kalla), phir photo ya Excel upload karein!
       </div>
       <div class="pay-mode-bar">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1212,7 +1215,7 @@
       <div class="card-head" style="align-items:center;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <h2 class="card-title">📸 Step 2A: Scan Parcel Sticker</h2>
-          <span class="vendor-badge" id="scannerVendorBadge">Vendor: Tirupati Courier</span>
+          <span class="vendor-badge" id="scannerVendorBadge">⚠️ Vendor Select Karein</span>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <label class="toggle-label" style="font-size:13px;">
@@ -1233,16 +1236,21 @@
           Take a parcel photo or drop sticker images here
         </div>
         <div class="dropzone-actions" style="margin-top:12px;">
-          <label class="btn btn-primary btn-sm" style="margin:0;position:relative;text-transform:none;letter-spacing:0;color:#fff;">
+          <label class="btn btn-primary btn-sm" onclick="return guardVendorClick(event)" style="margin:0;position:relative;text-transform:none;letter-spacing:0;color:#fff;">
             📸 Take Photo
             <input type="file" id="cameraCaptureInput" class="sr-file-input" accept="image/*" capture="environment" onchange="handleParcelPhotos(event)">
           </label>
-          <label class="btn btn-gold btn-sm" style="margin:0;position:relative;text-transform:none;letter-spacing:0;color:#fff;">
+          <label class="btn btn-gold btn-sm" onclick="return guardVendorClick(event)" style="margin:0;position:relative;text-transform:none;letter-spacing:0;color:#fff;">
             🖼️ Upload Photo(s)
             <input type="file" id="multiPhotoInput" class="sr-file-input" accept="image/*" multiple onchange="handleParcelPhotos(event)">
           </label>
           <button type="button" class="btn btn-soft btn-sm" onclick="openLiveCamera()">🎥 Camera</button>
         </div>
+      </div>
+
+      <div id="bgUploadBanner" style="display:none;margin-top:12px;padding:10px 14px;border-radius:12px;background:#eef6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:13px;font-weight:600;align-items:center;justify-content:space-between;gap:10px;">
+        <span id="bgUploadText">⚡ Background upload running...</span>
+        <button type="button" onclick="dismissBgBanner()" style="background:none;border:none;color:inherit;cursor:pointer;font-size:14px;font-weight:700;padding:2px 6px;">✕</button>
       </div>
 
       <div id="scanQueue" class="scan-queue"></div>
@@ -1254,7 +1262,7 @@
         <div class="card-head" style="margin-bottom:10px;">
           <h2 class="card-title">➕ Add Order</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <span class="vendor-badge" id="manualVendorBadge">Vendor: Tirupati</span>
+            <span class="vendor-badge" id="manualVendorBadge">⚠️ Vendor Select Karein</span>
             <span class="courier-preview" id="manualCourierPreview">Courier: Delhivery</span>
           </div>
         </div>
@@ -1282,7 +1290,8 @@
           </div>
           <div>
             <label for="f_vendor">Vendor (Billing)</label>
-            <select id="f_vendor" onchange="setActiveUploadVendor(this.value)">
+            <select id="f_vendor" onchange="if(this.value) setActiveUploadVendor(this.value); else setActiveUploadVendor('');">
+              <option value="">-- Pehle Vendor Select Karein --</option>
               <option value="tirupati">Tirupati Courier</option>
               <option value="girdhari">Girdhari Courier</option>
               <option value="manish">Manish Kalla Courier</option>
@@ -1304,7 +1313,7 @@
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <h2 class="card-title">📊 Step 2B: Bulk Upload (Excel / CSV)</h2>
-              <span class="vendor-badge" id="bulkVendorBadge">Vendor: Tirupati Courier</span>
+              <span class="vendor-badge" id="bulkVendorBadge">⚠️ Vendor Select Karein</span>
             </div>
             <p class="card-desc">DATE, AWB, NAME, MO, PIN CODE, WEIGHT, PARTY (.xlsx / .xls / .csv) — weight sirf Admin billing ke liye save hoga</p>
           </div>
@@ -1315,7 +1324,7 @@
           <div style="font-size:13px;font-weight:600;color:var(--ink-muted);margin-bottom:10px;">
             Excel sheet (.xlsx / .xls) ya CSV yahan daalein — upload se pehle poori list dikhegi
           </div>
-          <label class="btn btn-primary btn-sm" style="margin:0;cursor:pointer;color:#fff;text-transform:none;letter-spacing:0;">
+          <label class="btn btn-primary btn-sm" onclick="return guardVendorClick(event)" style="margin:0;cursor:pointer;color:#fff;text-transform:none;letter-spacing:0;">
             📂 Choose Excel / CSV File(s)
             <input type="file" id="csvFile" class="sr-file-input" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" multiple onchange="handleCsvSelect(event)">
           </label>
@@ -2005,6 +2014,7 @@ function loadScannerPrefs() {
 function saveScannerPrefs() {
   const autoVal = document.getElementById("autoUploadToggle").checked;
   localStorage.setItem("apsara_auto_upload", String(autoVal));
+  if (typeof renderScanQueue === "function") renderScanQueue();
 }
 
 function refreshEngineBadge() {
@@ -2270,6 +2280,14 @@ async function addOrder() {
   msgEl.textContent = "";
   msgEl.className = "inline-msg";
 
+  const selectedVendor = document.getElementById("f_vendor")?.value || activeUploadVendor;
+  if (!VENDOR_LABELS[selectedVendor]) {
+    msgEl.textContent = "⚠️ Pehle Vendor select karein (Tirupati / Girdhari / Manish Kalla)!";
+    msgEl.className = "inline-msg err";
+    showVendorRequiredError();
+    return;
+  }
+
   if (!name || !tracking || !pincode) {
     msgEl.textContent = "Name, Tracking ID and Pincode are required.";
     msgEl.className = "inline-msg err";
@@ -2291,7 +2309,6 @@ async function addOrder() {
   btn.disabled = true;
   btn.textContent = "Adding...";
 
-  const selectedVendor = document.getElementById("f_vendor")?.value || activeUploadVendor;
   const payload = {
     customer_name: name,
     tracking_id: tracking,
@@ -2737,6 +2754,10 @@ function handleCsvSelect(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = "";
   if (!files.length) return;
+  if (!hasSelectedUploadVendor()) {
+    showVendorRequiredError();
+    return;
+  }
   const shouldAppend = csvParsedRows.length > 0;
   processSpreadsheetFiles(files, shouldAppend);
 }
@@ -2754,7 +2775,13 @@ function handleCsvSelect(event) {
   }));
   dz.addEventListener("drop", e => {
     const files = Array.from(e.dataTransfer?.files || []);
-    if (files.length > 0) processSpreadsheetFiles(files, csvParsedRows.length > 0);
+    if (files.length > 0) {
+      if (!hasSelectedUploadVendor()) {
+        showVendorRequiredError();
+        return;
+      }
+      processSpreadsheetFiles(files, csvParsedRows.length > 0);
+    }
   });
 })();
 
@@ -2768,6 +2795,14 @@ async function uploadCsv() {
   if (selectedRows.length === 0) {
     msgEl.textContent = "All rows already exist on the website (duplicate Tracking IDs) or none selected.";
     msgEl.className = "inline-msg err";
+    return;
+  }
+
+  const missingVendor = selectedRows.some(r => !VENDOR_LABELS[r.vendor || activeUploadVendor]);
+  if (missingVendor) {
+    msgEl.textContent = "⚠️ Pehle Vendor select karein (Tirupati / Girdhari / Manish Kalla)!";
+    msgEl.className = "inline-msg err";
+    showVendorRequiredError();
     return;
   }
 
@@ -2897,18 +2932,23 @@ function buildProcessedCanvas(img, enhanceContrast, maxDim = 2200) {
 }
 
 function buildVisionJpeg(img) {
-  const canvas = buildProcessedCanvas(img, false, 1600);
-  return canvas.toDataURL("image/jpeg", 0.88);
+  const canvas = buildProcessedCanvas(img, false, 1280);
+  return canvas.toDataURL("image/jpeg", 0.82);
 }
 
 function buildVisionPng(img) {
-  const canvas = buildProcessedCanvas(img, false, 1400);
+  const canvas = buildProcessedCanvas(img, false, 1200);
   return canvas.toDataURL("image/png");
 }
 
 function buildVisionInput(originalDataUrl, img) {
+  const w = img ? (img.naturalWidth || img.width || 0) : 0;
+  const h = img ? (img.naturalHeight || img.height || 0) : 0;
   const m = (originalDataUrl || "").match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
-  if (m && m[2] && m[2].length > 100 && m[2].length < 4200000) {
+  if (img && (Math.max(w, h) > 1280 || !m || m[2].length > 280000)) {
+    return buildVisionJpeg(img);
+  }
+  if (m && m[2] && m[2].length > 100) {
     return originalDataUrl;
   }
   return buildVisionJpeg(img);
@@ -3208,14 +3248,6 @@ async function discoverGeminiModels(geminiKey, forceRefresh = false) {
 }
 
 async function analyzeWithGemini(dataUrl, geminiKey, imgEl = null) {
-  const candidatesDataUrls = [dataUrl];
-  if (imgEl) {
-    try {
-      const pngUrl = buildVisionPng(imgEl);
-      if (pngUrl && pngUrl !== dataUrl) candidatesDataUrls.push(pngUrl);
-    } catch (_) {}
-  }
-
   const prompt = `You are reading a real Indian parcel photo for "Apsara Fab".
 The photo contains:
 1. A courier sticker (e.g., Shree Tirupati, Delhivery, Ekart, India Post, Shree Maruti, Shree Anjani, The Professional Couriers). Do NOT rely on scanning the barcode bars — read the PRINTED Tracking/Docket/AWB number written on the sticker (e.g., 122900253010, 41731411676695, 26103200626742, 1910530973, JPR503349201, ESAP..., SHCP...). IMPORTANT: Courier stickers also show an office phone number like "M- 97731 39127" or "PH: 9352849011" — DO NOT treat those as tracking_id or customer phone!
@@ -3237,6 +3269,7 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
     : [...discovered];
   const tried = new Set();
   const errorLog = [];
+  let cachedPngUrl = null;
 
   while (queue.length > 0) {
     const model = queue.shift();
@@ -3244,7 +3277,16 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
     tried.add(model);
 
     let modelImageFailed = false;
-    for (const imgUrl of candidatesDataUrls) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let imgUrl = dataUrl;
+      if (attempt === 1) {
+        if (!modelImageFailed || !imgEl) break;
+        if (!cachedPngUrl) {
+          try { cachedPngUrl = buildVisionPng(imgEl); } catch (_) { cachedPngUrl = ""; }
+        }
+        if (!cachedPngUrl || cachedPngUrl === dataUrl) break;
+        imgUrl = cachedPngUrl;
+      }
       const commaIdx = imgUrl.indexOf(",");
       const base64 = commaIdx >= 0 ? imgUrl.slice(commaIdx + 1) : "";
       const mimeMatch = imgUrl.match(/^data:([^;]+);base64/i);
@@ -3329,52 +3371,152 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
   throw new Error(errorLog.slice(0, 3).join(" | ") || "Gemini scan failed");
 }
 
+async function detectNativeBarcodes(imgEl) {
+  const found = new Set();
+  if ("BarcodeDetector" in window) {
+    try {
+      const detector = new BarcodeDetector({
+        formats: ["code_128", "code_39", "ean_13", "itf", "codabar", "qr_code"]
+      });
+      const res = await detector.detect(imgEl);
+      for (const b of res) {
+        if (b && b.rawValue) found.add(b.rawValue.trim());
+      }
+    } catch (_) {}
+  }
+  return Array.from(found);
+}
+
 const pendingFileJobs = [];
+const inFlightTrackingIds = new Set();
 let activeFileWorkers = 0;
+let debouncedOrdersSyncTimer = null;
+const bgUploadStats = { total: 0, uploaded: 0, duplicate: 0, failed: 0 };
+
+function scheduleOrdersSync() {
+  if (debouncedOrdersSyncTimer) clearTimeout(debouncedOrdersSyncTimer);
+  debouncedOrdersSyncTimer = setTimeout(() => {
+    debouncedOrdersSyncTimer = null;
+    loadOrders();
+  }, 1200);
+}
+
+function isAutoUploadActive() {
+  return Boolean(document.getElementById("autoUploadToggle")?.checked);
+}
+
+function dismissBgBanner() {
+  bgUploadStats.total = 0;
+  bgUploadStats.uploaded = 0;
+  bgUploadStats.duplicate = 0;
+  bgUploadStats.failed = 0;
+  const el = document.getElementById("bgUploadBanner");
+  if (el) el.style.display = "none";
+}
+
+function updateBgUploadBanner() {
+  const el = document.getElementById("bgUploadBanner");
+  const txt = document.getElementById("bgUploadText");
+  if (!el || !txt) return;
+  const activeCount = activeFileWorkers + pendingFileJobs.length;
+  if (bgUploadStats.total === 0 && activeCount === 0) {
+    el.style.display = "none";
+    return;
+  }
+  el.style.display = "flex";
+  const attentionCnt = scanItems.filter(s => s.status === "ready").length;
+  if (activeCount > 0) {
+    el.style.background = "#eef6ff";
+    el.style.borderColor = "#bfdbfe";
+    el.style.color = "#1e3a8a";
+    const parts = [`${bgUploadStats.uploaded} uploaded`];
+    if (bgUploadStats.duplicate) parts.push(`${bgUploadStats.duplicate} duplicate skipped`);
+    if (attentionCnt) parts.push(`${attentionCnt} needs input`);
+    txt.textContent = `⚡ Background Upload (${bgUploadStats.total} photos): ${parts.join(" • ")} • ${activeCount} baaki... (aap doosre kaam kar sakte ho)`;
+  } else {
+    el.style.background = "#ecfdf5";
+    el.style.borderColor = "#a7f3d0";
+    el.style.color = "#065f46";
+    const parts = [`${bgUploadStats.uploaded} uploaded ✓`];
+    if (bgUploadStats.duplicate) parts.push(`${bgUploadStats.duplicate} duplicate skipped`);
+    if (attentionCnt) parts.push(`${attentionCnt} niche input maang raha hai`);
+    txt.textContent = `✅ Background Auto-Upload Complete: ${parts.join(" • ")}`;
+  }
+}
 
 function handleParcelPhotos(event) {
   const files = Array.from(event.target.files || []);
   event.target.value = "";
   if (!files.length) return;
+  if (!hasSelectedUploadVendor()) {
+    showVendorRequiredError();
+    return;
+  }
   if (files.length > 1) {
-    showStatus(`Queued ${files.length} parcel photos for scanning...`);
+    showStatus(isAutoUploadActive()
+      ? `⚡ ${files.length} photos background mein upload ho rahi hain...`
+      : `Queued ${files.length} parcel photos for scanning...`);
   }
   enqueueParcelFiles(files);
 }
 
 async function enqueueParcelFiles(files) {
-  const created = [];
-  let failedCount = 0;
-  for (const file of files) {
+  if (!hasSelectedUploadVendor()) {
+    showVendorRequiredError();
+    return;
+  }
+  const autoOn = isAutoUploadActive();
+  if (autoOn && activeFileWorkers === 0 && pendingFileJobs.length === 0) {
+    bgUploadStats.total = 0;
+    bgUploadStats.uploaded = 0;
+    bgUploadStats.duplicate = 0;
+    bgUploadStats.failed = 0;
+  }
+
+  const results = await Promise.all(files.map(async file => {
     try {
       const dataUrl = await fileToDataUrl(file);
-      const id = scanIdCounter++;
-      const item = {
-        id,
-        dataUrl,
-        status: "scanning",
-        statusMsg: "Queued...",
-        customer_name: "",
-        tracking_id: "",
-        pincode: "",
-        phone: "",
-        dispatch_date: todayDDMMYYYY(),
-        courier: "Delhivery",
-        vendor: activeUploadVendor,
-        isCod: activePaymentMode === "cod",
-        codAmount: "",
-        weightKg: "",
-        detectedCourierLabel: "",
-        rawDebug: ""
-      };
-      scanItems.unshift(item);
-      created.push(item);
+      return { ok: true, dataUrl };
     } catch (_) {
-      failedCount++;
+      return { ok: false };
     }
+  }));
+
+  const created = [];
+  let failedCount = 0;
+  for (const r of results) {
+    if (!r.ok) {
+      failedCount++;
+      continue;
+    }
+    const id = scanIdCounter++;
+    const item = {
+      id,
+      dataUrl: r.dataUrl,
+      status: "scanning",
+      statusMsg: "Queued...",
+      customer_name: "",
+      tracking_id: "",
+      pincode: "",
+      phone: "",
+      dispatch_date: todayDDMMYYYY(),
+      courier: "Delhivery",
+      vendor: activeUploadVendor,
+      isCod: activePaymentMode === "cod",
+      codAmount: "",
+      weightKg: "",
+      detectedCourierLabel: "",
+      rawDebug: ""
+    };
+    scanItems.unshift(item);
+    created.push(item);
   }
   if (failedCount > 0) {
     showStatus(`${failedCount} photo(s) could not be read — try JPG/PNG or Camera.`, true);
+  }
+  if (autoOn) {
+    bgUploadStats.total += created.length;
+    updateBgUploadBanner();
   }
   renderScanQueue();
   created.forEach(item => pendingFileJobs.push(item));
@@ -3382,12 +3524,14 @@ async function enqueueParcelFiles(files) {
 }
 
 function drainFileQueue() {
-  const MAX_CONCURRENT = 2;
+  const MAX_CONCURRENT = getGeminiKey() ? 6 : 2;
   while (activeFileWorkers < MAX_CONCURRENT && pendingFileJobs.length > 0) {
     const item = pendingFileJobs.shift();
     activeFileWorkers++;
+    updateBgUploadBanner();
     processScanItem(item).finally(() => {
       activeFileWorkers--;
+      updateBgUploadBanner();
       drainFileQueue();
     });
   }
@@ -3399,19 +3543,26 @@ async function processSingleParcelFile(file) {
 
 async function processScanItem(item) {
   const dataUrl = item.dataUrl;
+  const silentBg = isAutoUploadActive();
   item.statusMsg = "Reading sticker & address...";
-  renderScanQueue();
+  if (!silentBg) renderScanQueue();
 
   try {
     const imgEl = await loadImage(dataUrl);
-    const naturalCanvas = buildProcessedCanvas(imgEl, false, 2200);
-    const enhancedCanvas = buildProcessedCanvas(imgEl, true, 2200);
-    const barcodes = await detectBarcodesFromCanvas(naturalCanvas, enhancedCanvas, imgEl);
-    const barcodeTid = pickBestTrackingId(barcodes, "");
+    const geminiKey = getGeminiKey();
+    let barcodes = await detectNativeBarcodes(imgEl);
+    let barcodeTid = pickBestTrackingId(barcodes, "");
 
-    // Check immediately if this barcode is already uploaded on the website
     const existingOrder = barcodeTid ? findOrderByTracking(barcodeTid) : null;
     if (existingOrder) {
+      if (silentBg) {
+        bgUploadStats.duplicate++;
+        item.dataUrl = "";
+        scanItems = scanItems.filter(s => s.id !== item.id);
+        renderScanQueue();
+        updateBgUploadBanner();
+        return;
+      }
       item.tracking_id = barcodeTid;
       item.customer_name = existingOrder.customer_name || "";
       item.pincode = existingOrder.pincode || "";
@@ -3425,12 +3576,10 @@ async function processScanItem(item) {
       return;
     }
 
-    const geminiKey = getGeminiKey();
-
     if (geminiKey) {
       try {
         item.statusMsg = "Reading sticker with Gemini AI...";
-        renderScanQueue();
+        if (!silentBg) renderScanQueue();
         const visionInput = buildVisionInput(dataUrl, imgEl);
         const aiRes = await analyzeWithGemini(visionInput, geminiKey, imgEl);
         const finalTid = barcodeTid || aiRes.tracking_id;
@@ -3451,25 +3600,38 @@ async function processScanItem(item) {
         const errMsg = aiErr && aiErr.message ? aiErr.message : String(aiErr);
         item.aiErrorMsg = errMsg;
         showStatus("Gemini AI Error: " + errMsg, true);
+        const naturalCanvas = buildProcessedCanvas(imgEl, false, 1800);
+        const enhancedCanvas = buildProcessedCanvas(imgEl, true, 1800);
+        barcodes = await detectBarcodesFromCanvas(naturalCanvas, enhancedCanvas, imgEl);
         await runLocalOcr(item, naturalCanvas, barcodes, "(AI failed: " + errMsg + ")\n");
       }
     } else {
+      const naturalCanvas = buildProcessedCanvas(imgEl, false, 2000);
+      const enhancedCanvas = buildProcessedCanvas(imgEl, true, 2000);
+      barcodes = await detectBarcodesFromCanvas(naturalCanvas, enhancedCanvas, imgEl);
       await runLocalOcr(item, naturalCanvas, barcodes, "");
     }
 
     const existingAfter = findOrderByTracking(item.tracking_id);
     if (existingAfter) {
+      if (silentBg) {
+        bgUploadStats.duplicate++;
+        item.dataUrl = "";
+        scanItems = scanItems.filter(s => s.id !== item.id);
+        renderScanQueue();
+        updateBgUploadBanner();
+        return;
+      }
       item.status = "duplicate";
       item.statusMsg = `Already on website (${existingAfter.customer_name || "Existing"} • ${existingAfter.dispatch_date || "Uploaded"})`;
       renderScanQueue();
       return;
     }
 
-    const autoUpload = document.getElementById("autoUploadToggle").checked;
+    const autoUpload = isAutoUploadActive();
     const needsCodAmt = item.isCod && !(Number(item.codAmount) > 0);
     if (autoUpload && !needsCodAmt && item.customer_name && item.tracking_id && /^\d{6}$/.test(item.pincode)) {
       item.statusMsg = "Uploading to website...";
-      renderScanQueue();
       await uploadScanItem(item.id, true);
     } else {
       item.status = "ready";
@@ -3479,18 +3641,20 @@ async function processScanItem(item) {
           ? "Ready to upload"
           : "Check missing field(s) & upload";
       renderScanQueue();
+      updateBgUploadBanner();
     }
   } catch (err) {
     item.status = "ready";
     item.statusMsg = "Scan error — enter details manually";
     item.rawDebug = String(err && err.message ? err.message : err);
     renderScanQueue();
+    updateBgUploadBanner();
   }
 }
 
 async function runLocalOcr(item, ocrCanvas, barcodes, prefixNote) {
   item.statusMsg = "Running OCR on address & label...";
-  renderScanQueue();
+  if (!isAutoUploadActive()) renderScanQueue();
   const worker = await getTesseractWorker();
   const { data } = await worker.recognize(ocrCanvas);
   const ocrText = data && data.text ? data.text : "";
@@ -3541,6 +3705,12 @@ async function uploadScanItem(id, isAuto = false) {
   const item = scanItems.find(s => s.id === id);
   if (!item) return;
 
+  const vendorChoice = item.vendor || activeUploadVendor;
+  if (!VENDOR_LABELS[vendorChoice]) {
+    showVendorRequiredError();
+    return;
+  }
+
   const name = (item.customer_name || "").trim();
   const tracking = (item.tracking_id || "").trim();
   const pincode = (item.pincode || "").trim();
@@ -3560,7 +3730,16 @@ async function uploadScanItem(id, isAuto = false) {
 
   if (phoneClean) saveLocalPhone(tracking, phoneClean);
 
-  if (isDuplicateTracking(tracking)) {
+  const trackKey = tracking.toLowerCase();
+  if (inFlightTrackingIds.has(trackKey) || isDuplicateTracking(tracking)) {
+    if (isAuto) {
+      bgUploadStats.duplicate++;
+      item.dataUrl = "";
+      scanItems = scanItems.filter(s => s.id !== item.id);
+      renderScanQueue();
+      updateBgUploadBanner();
+      return;
+    }
     item.status = "duplicate";
     item.statusMsg = "Already uploaded (Duplicate Tracking ID)";
     renderScanQueue();
@@ -3568,6 +3747,7 @@ async function uploadScanItem(id, isAuto = false) {
     return;
   }
 
+  inFlightTrackingIds.add(trackKey);
   const courierVal = (item.courier || "").trim() || getCourier(tracking);
 
   const payload = {
@@ -3577,27 +3757,50 @@ async function uploadScanItem(id, isAuto = false) {
     dispatch_date: dispatch || null,
     Courier_Company: courierVal,
     tracking_link: encodeOrderMeta({
-      vendor: item.vendor || activeUploadVendor,
+      vendor: vendorChoice,
       isCod: Boolean(item.isCod),
       codAmount: codAmt
     }),
     weight: weightToGrams(item.weightKg)
   };
 
-  const { error } = await supabaseClient.from("tracking_orders").insert([payload]);
-  if (error) {
-    item.status = "ready";
-    item.statusMsg = "Upload error: " + error.message;
-    renderScanQueue();
-    showStatus("Upload failed: " + error.message, true);
-    return;
-  }
+  try {
+    const { data, error } = await supabaseClient
+      .from("tracking_orders")
+      .insert([payload])
+      .select("id,customer_name,tracking_id,tracking_link,upload_date,pincode,dispatch_date,Courier_Company,weight");
+    if (error) {
+      item.status = "ready";
+      item.statusMsg = "Upload error: " + error.message;
+      renderScanQueue();
+      showStatus("Upload failed: " + error.message, true);
+      return;
+    }
 
-  item.status = "uploaded";
-  item.statusMsg = isAuto ? "Auto-uploaded live ✓" : "Uploaded live ✓";
-  showStatus((isAuto ? "Auto-uploaded: " : "Uploaded: ") + name + " ✓");
-  await loadOrders();
-  renderScanQueue();
+    const insertedRow = (data && data[0]) ? data[0] : {
+      id: Date.now(),
+      ...payload,
+      upload_date: new Date().toISOString()
+    };
+    allOrders.unshift(insertedRow);
+    updateStats();
+    scheduleOrdersSync();
+
+    if (isAuto) {
+      bgUploadStats.uploaded++;
+      item.dataUrl = "";
+      scanItems = scanItems.filter(s => s.id !== item.id);
+      renderScanQueue();
+      updateBgUploadBanner();
+    } else {
+      item.status = "uploaded";
+      item.statusMsg = "Uploaded live ✓";
+      showStatus("Uploaded: " + name + " ✓");
+      renderScanQueue();
+    }
+  } finally {
+    inFlightTrackingIds.delete(trackKey);
+  }
 }
 
 async function uploadAllReadyScans() {
@@ -3634,17 +3837,22 @@ function zoomPhoto(src) {
 
 function renderScanQueue() {
   const container = document.getElementById("scanQueue");
-  const readyItems = scanItems.filter(s => s.status === "ready" && s.customer_name && s.tracking_id && s.pincode);
+  const autoOn = isAutoUploadActive();
+  const visibleItems = autoOn
+    ? scanItems.filter(s => s.status === "ready")
+    : scanItems;
+
+  const readyItems = visibleItems.filter(s => s.status === "ready" && s.customer_name && s.tracking_id && s.pincode);
   document.getElementById("readyCount").textContent = readyItems.length;
   document.getElementById("uploadAllReadyBtn").style.display = readyItems.length > 0 ? "inline-flex" : "none";
-  document.getElementById("clearQueueBtn").style.display = scanItems.length > 0 ? "inline-flex" : "none";
+  document.getElementById("clearQueueBtn").style.display = visibleItems.length > 0 ? "inline-flex" : "none";
 
-  if (scanItems.length === 0) {
+  if (visibleItems.length === 0) {
     container.innerHTML = "";
     return;
   }
 
-  container.innerHTML = scanItems.map(item => {
+  container.innerHTML = visibleItems.map(item => {
     const stClass =
       item.status === "scanning" ? "st-scanning" :
       item.status === "uploaded" ? "st-uploaded" :
@@ -3756,6 +3964,10 @@ function renderScanQueue() {
 /* ---------- LIVE CAMERA & DRAG-DROP ---------- */
 
 async function openLiveCamera() {
+  if (!hasSelectedUploadVendor()) {
+    showVendorRequiredError();
+    return;
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showStatus("Camera API not supported here — use Take Parcel Photo button.", true);
     return;
@@ -3810,7 +4022,12 @@ function captureFromCamera() {
   }));
   dz.addEventListener("drop", e => {
     const files = Array.from(e.dataTransfer.files || []).filter(f => f.type.startsWith("image/"));
-    files.forEach(processSingleParcelFile);
+    if (!files.length) return;
+    if (!hasSelectedUploadVendor()) {
+      showVendorRequiredError();
+      return;
+    }
+    enqueueParcelFiles(files);
   });
 })();
 
@@ -4113,8 +4330,7 @@ const VENDOR_RATES_STORAGE = "apsara_vendor_rates_v2";
 const UPLOAD_VENDOR_STORAGE = "apsara_active_upload_vendor";
 const PAYMENT_MODE_STORAGE = "apsara_active_payment_mode";
 let vendorRatesCfg = loadVendorRatesConfig();
-let activeUploadVendor = localStorage.getItem(UPLOAD_VENDOR_STORAGE) || "tirupati";
-if (!VENDOR_LABELS[activeUploadVendor]) activeUploadVendor = "tirupati";
+let activeUploadVendor = "";
 let activePaymentMode = localStorage.getItem(PAYMENT_MODE_STORAGE) === "cod" ? "cod" : "prepaid";
 let activeBillVendorFilter = "ALL";
 let activeCodVendorFilter = "ALL";
@@ -4213,19 +4429,80 @@ async function updateOrderMeta(id, patch) {
   renderCodPage();
 }
 
+function hasSelectedUploadVendor() {
+  return Boolean(activeUploadVendor && VENDOR_LABELS[activeUploadVendor]);
+}
+
+function showVendorRequiredError() {
+  const banner = document.getElementById("vendorRequiredBanner");
+  const card = document.getElementById("vendorPickerCard");
+  if (banner) banner.style.display = "block";
+  if (card) {
+    card.style.borderColor = "#dc2626";
+    card.style.boxShadow = "0 0 0 4px rgba(220, 38, 38, 0.14)";
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => {
+      if (!hasSelectedUploadVendor()) card.style.boxShadow = "";
+    }, 1800);
+  }
+  showStatus("⚠️ Pehle Vendor select karein (Tirupati / Girdhari / Manish Kalla), phir upload karein!", true);
+}
+
+function guardVendorClick(event) {
+  if (!hasSelectedUploadVendor()) {
+    if (event) event.preventDefault();
+    showVendorRequiredError();
+    return false;
+  }
+  return true;
+}
+
 function setActiveUploadVendor(v) {
-  if (!VENDOR_LABELS[v]) return;
+  if (!v || !VENDOR_LABELS[v]) {
+    activeUploadVendor = "";
+    ["tirupati", "girdhari", "manish"].forEach(k => {
+      const btn = document.getElementById("vendorBtn_" + k);
+      if (btn) btn.classList.remove("active");
+    });
+    const b1 = document.getElementById("activeVendorBadge");
+    const b2 = document.getElementById("scannerVendorBadge");
+    const b3 = document.getElementById("bulkVendorBadge");
+    const b4 = document.getElementById("manualVendorBadge");
+    [b1, b2, b3, b4].forEach(el => {
+      if (!el) return;
+      el.textContent = "⚠️ Vendor Select Karein";
+      el.style.background = "var(--red-bg)";
+      el.style.color = "var(--red)";
+      el.style.borderColor = "#fecaca";
+    });
+    const fVendor = document.getElementById("f_vendor");
+    if (fVendor) fVendor.value = "";
+    return;
+  }
+
   activeUploadVendor = v;
-  localStorage.setItem(UPLOAD_VENDOR_STORAGE, v);
   const label = VENDOR_LABELS[v];
   ["tirupati", "girdhari", "manish"].forEach(k => {
     const btn = document.getElementById("vendorBtn_" + k);
     if (btn) btn.classList.toggle("active", k === v);
   });
+  const banner = document.getElementById("vendorRequiredBanner");
+  const card = document.getElementById("vendorPickerCard");
+  if (banner) banner.style.display = "none";
+  if (card) {
+    card.style.borderColor = "#e7d8e1";
+    card.style.boxShadow = "";
+  }
   const b1 = document.getElementById("activeVendorBadge");
   const b2 = document.getElementById("scannerVendorBadge");
   const b3 = document.getElementById("bulkVendorBadge");
   const b4 = document.getElementById("manualVendorBadge");
+  [b1, b2, b3, b4].forEach(el => {
+    if (!el) return;
+    el.style.background = "";
+    el.style.color = "";
+    el.style.borderColor = "";
+  });
   if (b1) b1.textContent = "Active: " + label;
   if (b2) b2.textContent = "Vendor: " + label;
   if (b3) b3.textContent = "Vendor: " + label;
