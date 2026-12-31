@@ -1,4 +1,4 @@
-const CACHE_NAME = "apsara-admin-v11";
+const CACHE_NAME = "apsara-admin-v12";
 const APP_SHELL = [
   "./admin.html",
   "./install.html",

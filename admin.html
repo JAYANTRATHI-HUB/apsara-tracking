@@ -1499,7 +1499,14 @@
     </div>
 
     <div class="row-actions" style="justify-content:space-between;margin-top:16px;">
-      <button type="button" class="btn btn-soft btn-sm" onclick="downloadVendorRatesJson()">⬇️ Export vendor-rates.json</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-soft btn-sm" onclick="downloadVendorRatesJson()">⬇️ Export Rates</button>
+        <label class="btn btn-soft btn-sm" style="margin:0;cursor:pointer;text-transform:none;letter-spacing:0;">
+          ⬆️ Import Rates
+          <input type="file" accept=".json,application/json" class="sr-file-input" onchange="importVendorRatesJson(event)">
+        </label>
+        <button type="button" class="btn btn-soft btn-sm" onclick="resetRateSettingsDefault()">🔄 Reset</button>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn btn-soft btn-sm" onclick="closeRateSettingsModal()">Cancel</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="saveRateSettings()">Save Rates &amp; Recalculate</button>
@@ -3823,6 +3830,17 @@ function computeParcelBill(grams, rate, grace, slabMode) {
   };
 }
 
+function getMonthRangeLabel(ym) {
+  const [yy, mm] = String(ym || "2027-01").split("-").map(Number);
+  const lastDay = new Date(yy, mm, 0).getDate();
+  const monName = new Date(Date.UTC(yy, mm - 1, 1)).toLocaleString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+  const mmStr = String(mm).padStart(2, "0");
+  return {
+    optionText: `${monName} (01–${lastDay})`,
+    cycleText: `01.${mmStr}.${yy} se ${String(lastDay).padStart(2, "0")}.${mmStr}.${yy}`
+  };
+}
+
 function populateBillMonths() {
   const sel = document.getElementById("billMonthSelect");
   if (!sel) return;
@@ -3842,11 +3860,7 @@ function populateBillMonths() {
 
   const sorted = Array.from(months).sort().reverse();
   const prev = sel.value;
-  sel.innerHTML = sorted.map(ym => {
-    const [yy, mm] = ym.split("-").map(Number);
-    const label = new Date(Date.UTC(yy, mm - 1, 1)).toLocaleString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
-    return `<option value="${ym}">${label} (1 to End)</option>`;
-  }).join("");
+  sel.innerHTML = sorted.map(ym => `<option value="${ym}">${getMonthRangeLabel(ym).optionText}</option>`).join("");
   if (prev && sorted.includes(prev)) sel.value = prev;
   else if (sorted.includes(curYm)) sel.value = curYm;
   else if (sorted.length) sel.value = sorted[0];
@@ -3902,8 +3916,9 @@ function renderBillingPanel() {
   const allMonthRows = computeMonthlyBillRows("ALL");
 
   const descEl = document.getElementById("billPeriodDesc");
+  const ym = document.getElementById("billMonthSelect")?.value || "2027-01";
   if (descEl) {
-    descEl.textContent = `Counting from ${vendorRatesCfg.effectiveFrom || "01.01.2027"} onwards • ${vendorRatesCfg.graceGrams ?? 40}gm grace • Customer side par weight kabhi nahi dikhega`;
+    descEl.textContent = `Bill Cycle: ${getMonthRangeLabel(ym).cycleText} • Effective from ${vendorRatesCfg.effectiveFrom || "01.01.2027"} • ${vendorRatesCfg.graceGrams ?? 40}gm grace`;
   }
   const emailTargetEl = document.getElementById("billEmailTarget");
   if (emailTargetEl) emailTargetEl.textContent = vendorRatesCfg.billingEmail || "Set email in Rates";
@@ -4051,6 +4066,37 @@ function downloadVendorRatesJson() {
   a.href = URL.createObjectURL(blob);
   a.download = "vendor-rates.json";
   a.click();
+}
+
+async function importVendorRatesJson(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || !parsed.vendors || !parsed.vendors.tirupati) {
+      throw new Error("Invalid vendor-rates.json file");
+    }
+    rateDraftCfg = parsed;
+    document.getElementById("rateStartInput").value = rateDraftCfg.effectiveFrom || "01.01.2027";
+    document.getElementById("rateGraceInput").value = rateDraftCfg.graceGrams ?? 40;
+    document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode || "half_kg_after_1kg";
+    document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail || "jayantrathi020@gmail.com";
+    renderRateModalTable();
+    showStatus("Rates loaded — click Save Rates & Recalculate ✓");
+  } catch (err) {
+    showStatus("Could not import rates: " + (err && err.message ? err.message : "Invalid file"), true);
+  }
+}
+
+function resetRateSettingsDefault() {
+  rateDraftCfg = cloneObj(DEFAULT_VENDOR_RATES_CFG);
+  document.getElementById("rateStartInput").value = rateDraftCfg.effectiveFrom;
+  document.getElementById("rateGraceInput").value = rateDraftCfg.graceGrams;
+  document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode;
+  document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail;
+  renderRateModalTable();
+  showStatus("Default rates loaded — click Save to apply.");
 }
 
 function buildBillPlainText() {
