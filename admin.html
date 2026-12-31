@@ -1551,7 +1551,7 @@
       </div>
       <div>
         <label for="rateEmailInput">Billing Email (1st Tarik Mail)</label>
-        <input id="rateEmailInput" type="email" placeholder="jayantrathi020@gmail.com">
+        <input id="rateEmailInput" type="email" placeholder="rathiabhishektelicom@gmail.com">
       </div>
     </div>
 
@@ -3742,7 +3742,7 @@ const DEFAULT_VENDOR_RATES_CFG = {
   effectiveFrom: "01.01.2027",
   graceGrams: 40,
   slabMode: "half_kg_after_1kg",
-  billingEmail: "jayantrathi020@gmail.com",
+  billingEmail: "rathiabhishektelicom@gmail.com",
   vendors: {
     tirupati: {
       label: "Tirupati Courier",
@@ -3795,7 +3795,12 @@ function loadVendorRatesConfig() {
     const saved = localStorage.getItem(VENDOR_RATES_STORAGE);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed && parsed.vendors) return parsed;
+      if (parsed && parsed.vendors) {
+        if (!parsed.billingEmail || parsed.billingEmail === "jayantrathi020@gmail.com") {
+          parsed.billingEmail = "rathiabhishektelicom@gmail.com";
+        }
+        return parsed;
+      }
     }
   } catch (_) {}
   return cloneObj(DEFAULT_VENDOR_RATES_CFG);
@@ -4118,7 +4123,7 @@ function openRateSettingsModal() {
   document.getElementById("rateStartInput").value = rateDraftCfg.effectiveFrom || "01.01.2027";
   document.getElementById("rateGraceInput").value = rateDraftCfg.graceGrams ?? 40;
   document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode || "half_kg_after_1kg";
-  document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail || "jayantrathi020@gmail.com";
+  document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail || "rathiabhishektelicom@gmail.com";
   rateEditorVendor = "tirupati";
   document.querySelectorAll("#rateEditorVendorTabs .filter-pill").forEach((b, i) => b.classList.toggle("active", i === 0));
   renderRateModalTable();
@@ -4196,7 +4201,7 @@ async function importVendorRatesJson(event) {
     document.getElementById("rateStartInput").value = rateDraftCfg.effectiveFrom || "01.01.2027";
     document.getElementById("rateGraceInput").value = rateDraftCfg.graceGrams ?? 40;
     document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode || "half_kg_after_1kg";
-    document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail || "jayantrathi020@gmail.com";
+    document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail || "rathiabhishektelicom@gmail.com";
     renderRateModalTable();
     showStatus("Rates loaded — click Save Rates & Recalculate ✓");
   } catch (err) {
@@ -4239,7 +4244,7 @@ function buildBillPlainText() {
 }
 
 function emailVendorBill() {
-  const to = vendorRatesCfg.billingEmail || "jayantrathi020@gmail.com";
+  const to = vendorRatesCfg.billingEmail || "rathiabhishektelicom@gmail.com";
   const ym = document.getElementById("billMonthSelect")?.value || "";
   const subject = `Apsara Fab Monthly Vendor Bill (${ym})`;
   window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildBillPlainText())}`;
