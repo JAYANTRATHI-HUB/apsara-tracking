@@ -1,0 +1,38 @@
+{
+  "effectiveFrom": "01.01.2027",
+  "graceGrams": 40,
+  "slabMode": "half_kg_after_1kg",
+  "billingEmail": "jayantrathi020@gmail.com",
+  "vendors": {
+    "tirupati": {
+      "label": "Tirupati Courier",
+      "rates": {
+        "gujarat":   { "r500": 40, "r1000": 65, "rAdd500": 30, "rBulkKg": 55 },
+        "mumbai":    { "r500": 45, "r1000": 75, "rAdd500": 35, "rBulkKg": 60 },
+        "rajasthan": { "r500": 55, "r1000": 90, "rAdd500": 45, "rBulkKg": 75 },
+        "assam":     { "r500": 85, "r1000": 140, "rAdd500": 70, "rBulkKg": 115 },
+        "roi":       { "r500": 65, "r1000": 105, "rAdd500": 50, "rBulkKg": 85 }
+      }
+    },
+    "girdhari": {
+      "label": "Girdhari Courier",
+      "rates": {
+        "gujarat":   { "r500": 38, "r1000": 60, "rAdd500": 28, "rBulkKg": 52 },
+        "mumbai":    { "r500": 42, "r1000": 70, "rAdd500": 32, "rBulkKg": 58 },
+        "rajasthan": { "r500": 50, "r1000": 85, "rAdd500": 40, "rBulkKg": 70 },
+        "assam":     { "r500": 80, "r1000": 135, "rAdd500": 65, "rBulkKg": 110 },
+        "roi":       { "r500": 60, "r1000": 100, "rAdd500": 48, "rBulkKg": 80 }
+      }
+    },
+    "manish": {
+      "label": "Manish Kalla Courier",
+      "rates": {
+        "gujarat":   { "r500": 45, "r1000": 75, "rAdd500": 35, "rBulkKg": 62 },
+        "mumbai":    { "r500": 50, "r1000": 85, "rAdd500": 40, "rBulkKg": 68 },
+        "rajasthan": { "r500": 35, "r1000": 55, "rAdd500": 25, "rBulkKg": 48 },
+        "assam":     { "r500": 90, "r1000": 150, "rAdd500": 75, "rBulkKg": 120 },
+        "roi":       { "r500": 65, "r1000": 110, "rAdd500": 52, "rBulkKg": 88 }
+      }
+    }
+  }
+}

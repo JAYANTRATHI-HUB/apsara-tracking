@@ -925,14 +925,71 @@
     }
     tbody td:last-child::before { content: ""; }
     tbody td .edit-input { width: 100% !important; }
-    .bulk-preview-scroll table { display: table; width: max-content; min-width: 100%; }
-    .bulk-preview-scroll thead { display: table-header-group; }
-    .bulk-preview-scroll tbody { display: table-row-group; width: auto; }
-    .bulk-preview-scroll tbody tr { display: table-row; margin: 0; border-radius: 0; padding: 0; background: transparent; border: none; }
-    .bulk-preview-scroll tbody td { display: table-cell; padding: 7px 9px; border-bottom: 1px solid var(--line); }
-    .bulk-preview-scroll tbody td::before { content: none !important; }
-    .bulk-preview-scroll tbody td:last-child { padding-top: 7px; border-top: none; }
-    .bulk-preview-scroll tbody td .edit-input { width: auto !important; font-size: 13px !important; }
+    .bulk-preview-scroll table, #vendorBillingCard table { display: table; width: max-content; min-width: 100%; }
+    .bulk-preview-scroll thead, #vendorBillingCard thead { display: table-header-group; }
+    .bulk-preview-scroll tbody, #vendorBillingCard tbody { display: table-row-group; width: auto; }
+    .bulk-preview-scroll tbody tr, #vendorBillingCard tbody tr { display: table-row; margin: 0; border-radius: 0; padding: 0; background: transparent; border: none; }
+    .bulk-preview-scroll tbody td, #vendorBillingCard tbody td { display: table-cell; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+    .bulk-preview-scroll tbody td::before, #vendorBillingCard tbody td::before { content: none !important; }
+    .bulk-preview-scroll tbody td:last-child, #vendorBillingCard tbody td:last-child { padding-top: 7px; border-top: none; }
+    .bulk-preview-scroll tbody td .edit-input, #vendorBillingCard tbody td .edit-input { width: auto !important; font-size: 13px !important; }
+  }
+
+  /* 3-Vendor Picker + Monthly Billing */
+  .vendor-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .vendor-pick-btn {
+    border: 2px solid var(--line);
+    background: #fcfaf7;
+    border-radius: 14px;
+    padding: 12px 14px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.16s ease;
+  }
+  .vendor-pick-btn:hover { border-color: var(--plum); background: #fbf6f9; }
+  .vendor-pick-btn.active {
+    border-color: var(--plum);
+    background: linear-gradient(135deg, #fbf4f8, #f4eaf0);
+    box-shadow: 0 4px 14px rgba(102, 45, 76, 0.12);
+  }
+  .vendor-pick-title { font-size: 14px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+  .vendor-pick-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; }
+  .vendor-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #f3eaf0;
+    color: var(--plum-deep);
+    white-space: nowrap;
+  }
+  .bill-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .bill-kpi {
+    background: #fcfaf7;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .bill-kpi-label { font-size: 11px; color: var(--ink-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+  .bill-kpi-val { font-size: 19px; font-weight: 700; color: var(--plum-deep); margin-top: 3px; }
+  .bill-kpi-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+  @media (max-width: 720px) {
+    .vendor-picker-grid { grid-template-columns: 1fr; }
+    .bill-kpis { grid-template-columns: repeat(2, 1fr); }
   }
 </style>
 </head>
@@ -972,6 +1029,8 @@
       </div>
 
       <div class="nav-actions">
+        <button type="button" class="btn btn-soft btn-sm" onclick="scrollToVendorBills()">🧾 Monthly Bills</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="openRateSettingsModal()">⚙️ Vendor Rates</button>
         <a href="index.html" target="_blank" rel="noopener" class="btn btn-soft btn-sm">Live Site ↗</a>
         <button type="button" class="btn btn-soft btn-sm" id="signOutBtn" onclick="doLogout()">Sign Out</button>
         <button type="button" class="btn btn-soft btn-sm" id="engineStatusPill" onclick="openSettingsModal()" title="AI Scanner Settings" style="padding:8px 10px;">⚙️</button>
@@ -1004,10 +1063,38 @@
       </div>
     </div>
 
+    <!-- Step 1: Click-First 3-Vendor Picker -->
+    <section class="card" id="vendorPickerCard" style="border:1.5px solid #e7d8e1;margin-bottom:16px;">
+      <div class="card-head" style="margin-bottom:4px;align-items:center;">
+        <div>
+          <h2 class="card-title">🚚 Step 1: Pehle Courier Vendor Chunein</h2>
+          <p class="card-desc">Jis vendor ko parcel de rahe ho uspe click karo — phir neeche Photo ya Excel dono usi ke bill mein upload honge</p>
+        </div>
+        <span class="vendor-badge" id="activeVendorBadge">Active: Tirupati Courier</span>
+      </div>
+      <div class="vendor-picker-grid">
+        <button type="button" class="vendor-pick-btn active" id="vendorBtn_tirupati" onclick="setActiveUploadVendor('tirupati')">
+          <div class="vendor-pick-title">🟠 Tirupati Courier</div>
+          <div class="vendor-pick-sub">Gujarat &amp; Mumbai rates alag</div>
+        </button>
+        <button type="button" class="vendor-pick-btn" id="vendorBtn_girdhari" onclick="setActiveUploadVendor('girdhari')">
+          <div class="vendor-pick-title">🟣 Girdhari Courier</div>
+          <div class="vendor-pick-sub">Gujarat, Mumbai, Assam alag</div>
+        </button>
+        <button type="button" class="vendor-pick-btn" id="vendorBtn_manish" onclick="setActiveUploadVendor('manish')">
+          <div class="vendor-pick-title">🔵 Manish Kalla Courier</div>
+          <div class="vendor-pick-sub">Rajasthan &amp; &gt;5kg rates alag</div>
+        </button>
+      </div>
+    </section>
+
     <!-- Smart Parcel Sticker Scanner -->
     <section class="card scanner-card">
       <div class="card-head" style="align-items:center;margin-bottom:14px;">
-        <h2 class="card-title">📸 Scan Parcel Sticker</h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h2 class="card-title">📸 Step 2A: Scan Parcel Sticker</h2>
+          <span class="vendor-badge" id="scannerVendorBadge">Vendor: Tirupati Courier</span>
+        </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <label class="toggle-label" style="font-size:13px;">
             <input type="checkbox" id="autoUploadToggle" onchange="saveScannerPrefs()">
@@ -1047,7 +1134,10 @@
       <section class="card">
         <div class="card-head" style="margin-bottom:10px;">
           <h2 class="card-title">➕ Add Order</h2>
-          <span class="courier-preview" id="manualCourierPreview">Courier: Delhivery</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <span class="vendor-badge" id="manualVendorBadge">Vendor: Tirupati</span>
+            <span class="courier-preview" id="manualCourierPreview">Courier: Delhivery</span>
+          </div>
         </div>
 
         <div class="grid">
@@ -1081,8 +1171,11 @@
       <section class="card" id="bulkUploadCard">
         <div class="card-head" style="margin-bottom:10px;">
           <div>
-            <h2 class="card-title">📊 Bulk Upload (Excel / CSV)</h2>
-            <p class="card-desc">DATE, AWB, NAME, MO, PIN CODE, WEIGHT, PARTY (.xlsx / .xls / .csv)</p>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h2 class="card-title">📊 Step 2B: Bulk Upload (Excel / CSV)</h2>
+              <span class="vendor-badge" id="bulkVendorBadge">Vendor: Tirupati Courier</span>
+            </div>
+            <p class="card-desc">DATE, AWB, NAME, MO, PIN CODE, WEIGHT, PARTY (.xlsx / .xls / .csv) — weight sirf Admin billing ke liye save hoga</p>
           </div>
           <button type="button" class="btn btn-soft btn-sm" onclick="downloadSampleCsv()">Sample CSV</button>
         </div>
@@ -1120,6 +1213,7 @@
                   <th>#</th>
                   <th>Customer Name</th>
                   <th>Tracking / AWB</th>
+                  <th>Vendor</th>
                   <th>Courier</th>
                   <th>Mobile</th>
                   <th>Pincode</th>
@@ -1140,6 +1234,120 @@
         </div>
       </section>
     </div>
+
+    <!-- Monthly Vendor Bills (1st to Month-End) -->
+    <section class="card" id="vendorBillingCard">
+      <div class="card-head" style="align-items:center;margin-bottom:10px;">
+        <div>
+          <h2 class="card-title">🧾 Monthly Vendor Bills (1st to 30/31)</h2>
+          <p class="card-desc" id="billPeriodDesc">Counting from 01.01.2027 onwards • 40gm grace rule active • Customer side par weight kabhi nahi dikhega</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="billMonthSelect" onchange="renderBillingPanel()" style="width:auto;padding:7px 10px;font-size:13px;"></select>
+          <button type="button" class="btn btn-soft btn-sm" onclick="openRateSettingsModal()">⚙️ Rate Settings</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="printVendorBill()">🖨️ Print / PDF</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="exportVendorBillExcel()">📥 Excel Bill</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="emailVendorBill()">📧 Mail Bill</button>
+        </div>
+      </div>
+
+      <div class="filter-pills" id="billVendorTabs">
+        <button type="button" class="filter-pill active" onclick="setBillVendorFilter('ALL', this)">All 3 Vendors</button>
+        <button type="button" class="filter-pill" onclick="setBillVendorFilter('tirupati', this)">🟠 Tirupati Courier</button>
+        <button type="button" class="filter-pill" onclick="setBillVendorFilter('girdhari', this)">🟣 Girdhari Courier</button>
+        <button type="button" class="filter-pill" onclick="setBillVendorFilter('manish', this)">🔵 Manish Kalla Courier</button>
+      </div>
+
+      <div class="bill-kpis">
+        <div class="bill-kpi">
+          <div class="bill-kpi-label">Parcels in Period</div>
+          <div class="bill-kpi-val" id="billKpiParcels">0</div>
+          <div class="bill-kpi-sub" id="billKpiMissingWt">0 missing weight</div>
+        </div>
+        <div class="bill-kpi">
+          <div class="bill-kpi-label">Actual / Billed Wt</div>
+          <div class="bill-kpi-val" id="billKpiWeight">0 kg</div>
+          <div class="bill-kpi-sub" id="billKpiGrace">0 parcels got grace</div>
+        </div>
+        <div class="bill-kpi">
+          <div class="bill-kpi-label">Total Payable</div>
+          <div class="bill-kpi-val" id="billKpiAmount">₹0</div>
+          <div class="bill-kpi-sub" id="billKpiVendorScope">All Vendors</div>
+        </div>
+        <div class="bill-kpi">
+          <div class="bill-kpi-label">1st Tarik Auto-Bill</div>
+          <div class="bill-kpi-val" style="font-size:15px;">1st of Month</div>
+          <div class="bill-kpi-sub" id="billEmailTarget">Email ready</div>
+        </div>
+      </div>
+
+      <div class="two-col" style="margin-top:8px;">
+        <div>
+          <h3 style="font-size:13.5px;margin:0 0 8px;color:var(--plum-deep);">🏙️ City / Zone-Wise Summary</h3>
+          <div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>City / Zone</th>
+                  <th>Parcels</th>
+                  <th>Actual Wt</th>
+                  <th>Billed Wt</th>
+                  <th>Bill Amount</th>
+                </tr>
+              </thead>
+              <tbody id="billZoneSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3 style="font-size:13.5px;margin:0 0 8px;color:var(--plum-deep);">🚚 Vendor-Wise Split</h3>
+          <div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vendor</th>
+                  <th>Parcels</th>
+                  <th>Billed Wt</th>
+                  <th>Amount</th>
+                </tr>
+              </thead>
+              <tbody id="billVendorSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h3 style="font-size:13.5px;margin:0;color:var(--plum-deep);">📋 Order-by-Order Bill Breakdown</h3>
+          <select id="billZoneFilter" onchange="renderBillingOrdersOnly()" style="width:auto;padding:6px 10px;font-size:12.5px;">
+            <option value="ALL">All Zones</option>
+            <option value="gujarat">Gujarat</option>
+            <option value="mumbai">Mumbai</option>
+            <option value="rajasthan">Rajasthan</option>
+            <option value="assam">Assam</option>
+            <option value="roi">Rest of India</option>
+          </select>
+        </div>
+        <div class="bulk-preview-scroll" style="max-height:320px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>AWB</th>
+                <th>Customer</th>
+                <th>Vendor</th>
+                <th>Zone (Pin)</th>
+                <th>Actual Wt</th>
+                <th>Billed Slab</th>
+                <th>Charge</th>
+              </tr>
+            </thead>
+            <tbody id="billOrdersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
     <!-- All Orders Table -->
     <section class="card">
@@ -1172,10 +1380,11 @@
             <tr>
               <th>Name</th>
               <th>Tracking ID</th>
+              <th>Vendor</th>
               <th>Courier</th>
               <th>Pincode</th>
               <th>Dispatch Date</th>
-              <th>Weight</th>
+              <th>Wt (kg)</th>
               <th>Uploaded</th>
               <th></th>
             </tr>
@@ -1237,6 +1446,65 @@
 <div class="modal-backdrop" id="zoomModal" onclick="this.classList.remove('open')">
   <div class="modal-box" style="max-width:680px;padding:12px;">
     <img id="zoomImg" src="" alt="Parcel sticker preview" style="width:100%;max-height:80vh;object-fit:contain;border-radius:14px;display:block;">
+  </div>
+</div>
+
+<!-- Vendor Rate Settings Modal -->
+<div class="modal-backdrop" id="rateSettingsModal" onclick="if(event.target===this) closeRateSettingsModal()">
+  <div class="modal-box" style="max-width:740px;max-height:90vh;overflow-y:auto;">
+    <h3>⚙️ Vendor Rate Card Settings</h3>
+    <p>Har vendor ke <strong>500gm</strong>, <strong>1kg</strong>, extra <strong>+500gm</strong> (1–5kg), aur <strong>&gt;5kg (per kg)</strong> rates set karein. Rates aapke browser mein save hongi (aur <code>vendor-rates.json</code> download karke GitHub email bot ke liye bhi use kar sakte ho).</p>
+
+    <div class="grid" style="margin-bottom:12px;">
+      <div>
+        <label for="rateStartInput">Billing Start Date (DD.MM.YYYY)</label>
+        <input id="rateStartInput" placeholder="01.01.2027">
+      </div>
+      <div>
+        <label for="rateGraceInput">Weight Grace (grams)</label>
+        <input id="rateGraceInput" type="number" min="0" max="200" value="40">
+      </div>
+      <div>
+        <label for="rateSlabModeSelect">1kg – 5kg Calculation</label>
+        <select id="rateSlabModeSelect">
+          <option value="half_kg_after_1kg">1kg rate + har extra 500g multiple</option>
+          <option value="per_kg">Har 1kg multiple (ceil kg × 1kg rate)</option>
+        </select>
+      </div>
+      <div>
+        <label for="rateEmailInput">Billing Email (1st Tarik Mail)</label>
+        <input id="rateEmailInput" type="email" placeholder="jayantrathi020@gmail.com">
+      </div>
+    </div>
+
+    <div class="filter-pills" id="rateEditorVendorTabs" style="margin-bottom:8px;">
+      <button type="button" class="filter-pill active" onclick="switchRateEditorVendor('tirupati', this)">🟠 Tirupati Courier</button>
+      <button type="button" class="filter-pill" onclick="switchRateEditorVendor('girdhari', this)">🟣 Girdhari Courier</button>
+      <button type="button" class="filter-pill" onclick="switchRateEditorVendor('manish', this)">🔵 Manish Kalla Courier</button>
+    </div>
+
+    <div class="bulk-preview-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>City / Zone</th>
+            <th>500g (₹)</th>
+            <th>1kg (₹)</th>
+            <th>+500g Extra (₹)</th>
+            <th>&gt;5kg / kg (₹)</th>
+          </tr>
+        </thead>
+        <tbody id="rateModalBody"></tbody>
+      </table>
+    </div>
+
+    <div class="row-actions" style="justify-content:space-between;margin-top:16px;">
+      <button type="button" class="btn btn-soft btn-sm" onclick="downloadVendorRatesJson()">⬇️ Export vendor-rates.json</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-soft btn-sm" onclick="closeRateSettingsModal()">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveRateSettings()">Save Rates &amp; Recalculate</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1651,6 +1919,8 @@ async function loadOrders() {
   updateStats();
   renderFilterPills();
   renderTable();
+  populateBillMonths();
+  renderBillingPanel();
   if (typeof csvParsedRows !== "undefined" && csvParsedRows.length > 0) {
     renderBulkPreview();
   }
@@ -1661,11 +1931,24 @@ function updateManualCourierPreview() {
   document.getElementById("manualCourierPreview").textContent = "Courier: " + getCourier(val);
 }
 
-function normalizeWeightInt(val) {
+function weightToGrams(val) {
   if (val === null || val === undefined || String(val).trim() === "") return null;
   const n = parseFloat(String(val));
   if (!Number.isFinite(n) || n <= 0) return null;
-  return Number.isInteger(n) ? n : Math.round(n * 1000);
+  return Math.round(n * 1000);
+}
+
+function storedWeightToKgStr(w) {
+  const n = Number(w);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const kg = n >= 50 ? n / 1000 : n;
+  return String(Math.round(kg * 1000) / 1000);
+}
+
+function storedWeightToGrams(w) {
+  const n = Number(w);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n >= 50 ? Math.round(n) : Math.round(n * 1000);
 }
 
 async function addOrder() {
@@ -1702,7 +1985,8 @@ async function addOrder() {
     pincode: pincode,
     dispatch_date: dispatch || null,
     Courier_Company: getCourier(tracking),
-    weight: normalizeWeightInt(weightRaw)
+    tracking_link: "vendor:" + activeUploadVendor,
+    weight: weightToGrams(weightRaw)
   };
 
   const { error } = await supabaseClient.from("tracking_orders").insert([payload]);
@@ -1849,6 +2133,7 @@ function extractRowsFromMatrix(matrix) {
     parsed.push({
       customer_name: customerName,
       tracking_id: trackingId,
+      vendor: activeUploadVendor,
       pincode: colMap.pinIdx >= 0 ? cleanPincodeCell(row[colMap.pinIdx]) : "",
       dispatch_date: colMap.dateIdx >= 0 ? cleanExcelDate(row[colMap.dateIdx]) : todayDDMMYYYY(),
       Courier_Company: getCourier(trackingId),
@@ -1957,6 +2242,12 @@ function clearBulkPreview() {
   msgEl.className = "inline-msg";
 }
 
+function updateBulkRowVendor(idx, val) {
+  const row = csvParsedRows[idx];
+  if (!row) return;
+  row.vendor = VENDOR_LABELS[val] ? val : activeUploadVendor;
+}
+
 function renderBulkPreview() {
   recomputeBulkDuplicateFlags();
   const total = csvParsedRows.length;
@@ -1982,13 +2273,21 @@ function renderBulkPreview() {
     const statusHtml = isDup
       ? `<span class="badge-dup">${sanitize(r.dupReason)}</span>`
       : `<span class="badge-ready">Ready ✓</span>`;
+    const rowVendor = r.vendor || activeUploadVendor;
     return `
       <tr class="${isDup ? "bulk-row-dup" : ""}">
         <td><input type="checkbox" ${!isDup && r.checked ? "checked" : ""} ${isDup ? "disabled" : ""} onchange="toggleBulkRow(${idx}, this.checked)"></td>
         <td style="color:var(--ink-muted);font-weight:600;">${idx + 1}</td>
         <td><input class="edit-input" value="${sanitize(r.customer_name)}" ${isDup ? "disabled" : ""} onchange="updateBulkRowName(${idx}, this.value)" style="min-width:140px;padding:4px 7px;font-size:12px;"></td>
         <td style="font-family:'JetBrains Mono',monospace;font-size:12px;white-space:nowrap;">${sanitize(r.tracking_id)}</td>
-        <td><input class="edit-input" list="courierOptions" value="${sanitize(r.Courier_Company)}" ${isDup ? "disabled" : ""} onchange="updateBulkRowCourier(${idx}, this.value)" style="width:128px;padding:4px 7px;font-size:12px;"></td>
+        <td>
+          <select class="edit-input" ${isDup ? "disabled" : ""} onchange="updateBulkRowVendor(${idx}, this.value)" style="padding:4px 6px;font-size:12px;width:130px;">
+            <option value="tirupati" ${rowVendor === "tirupati" ? "selected" : ""}>Tirupati Courier</option>
+            <option value="girdhari" ${rowVendor === "girdhari" ? "selected" : ""}>Girdhari Courier</option>
+            <option value="manish" ${rowVendor === "manish" ? "selected" : ""}>Manish Kalla</option>
+          </select>
+        </td>
+        <td><input class="edit-input" list="courierOptions" value="${sanitize(r.Courier_Company)}" ${isDup ? "disabled" : ""} onchange="updateBulkRowCourier(${idx}, this.value)" style="width:120px;padding:4px 7px;font-size:12px;"></td>
         <td style="font-size:12px;white-space:nowrap;">${sanitize(r.phone || "—")}</td>
         <td style="font-size:12px;white-space:nowrap;">${sanitize(r.pincode || "—")}</td>
         <td style="font-size:12px;white-space:nowrap;">${sanitize(r.dispatch_date || "—")}</td>
@@ -1997,7 +2296,7 @@ function renderBulkPreview() {
       </tr>`;
   }).join("");
 
-  previewBody.innerHTML = rowsHtml || `<tr><td colspan="10" style="text-align:center;padding:18px;color:var(--ink-muted);">All rows in this file are already uploaded on the website.</td></tr>`;
+  previewBody.innerHTML = rowsHtml || `<tr><td colspan="11" style="text-align:center;padding:18px;color:var(--ink-muted);">All rows in this file are already uploaded on the website.</td></tr>`;
 
   const selectAllEl = document.getElementById("bulkSelectAllChk");
   if (selectAllEl) {
@@ -2131,7 +2430,9 @@ async function uploadCsv() {
     tracking_id: r.tracking_id,
     pincode: r.pincode || null,
     dispatch_date: r.dispatch_date || todayDDMMYYYY(),
-    Courier_Company: r.Courier_Company || getCourier(r.tracking_id)
+    Courier_Company: r.Courier_Company || getCourier(r.tracking_id),
+    tracking_link: "vendor:" + (r.vendor || activeUploadVendor),
+    weight: weightToGrams(r.weight)
   }));
 
   const CHUNK_SIZE = 50;
@@ -2704,6 +3005,8 @@ async function enqueueParcelFiles(files) {
         phone: "",
         dispatch_date: todayDDMMYYYY(),
         courier: "Delhivery",
+        vendor: activeUploadVendor,
+        weightKg: "",
         detectedCourierLabel: "",
         rawDebug: ""
       };
@@ -2903,7 +3206,8 @@ async function uploadScanItem(id, isAuto = false) {
     pincode: pincode,
     dispatch_date: dispatch || null,
     Courier_Company: courierVal,
-    weight: null
+    tracking_link: "vendor:" + (item.vendor || activeUploadVendor),
+    weight: weightToGrams(item.weightKg)
   };
 
   const { error } = await supabaseClient.from("tracking_orders").insert([payload]);
@@ -2984,6 +3288,7 @@ function renderScanQueue() {
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="status-pill ${stClass}">${sanitize(item.statusMsg)}</span>
               <span class="courier-tag" id="scanCourier_${item.id}">🚚 ${sanitize(item.courier)}</span>
+              <span class="vendor-badge">${sanitize(VENDOR_LABELS[item.vendor || activeUploadVendor] || "Tirupati Courier")}</span>
             </div>
             <button type="button" class="icon-btn danger" title="Remove" onclick="removeScanItem(${item.id})">✕</button>
           </div>
@@ -3022,6 +3327,12 @@ function renderScanQueue() {
               <input value="${sanitize(item.dispatch_date)}" ${disabledAttr}
                      placeholder="DD.MM.YYYY"
                      oninput="updateScanField(${item.id}, 'dispatch_date', this.value)">
+            </div>
+            <div>
+              <label>Weight (kg) — Billing Only</label>
+              <input type="number" step="0.01" value="${sanitize(item.weightKg || "")}" ${disabledAttr}
+                     placeholder="e.g. 0.90"
+                     oninput="updateScanField(${item.id}, 'weightKg', this.value)">
             </div>
             <div>
               <label>Customer Phone (Msg)</label>
@@ -3123,7 +3434,7 @@ async function saveEdit(id, field, value) {
   const item = allOrders.find(o => o.id === id);
   let cleanVal = value;
   if (field === "weight") {
-    cleanVal = normalizeWeightInt(value);
+    cleanVal = weightToGrams(value);
   } else if (field === "tracking_id") {
     cleanVal = String(value || "").trim();
     if (!cleanVal) {
@@ -3156,7 +3467,8 @@ async function saveEdit(id, field, value) {
     if (payload.Courier_Company) item.Courier_Company = payload.Courier_Company;
   }
   updateStats();
-  if (field === "tracking_id" || field === "Courier_Company") {
+  renderBillingPanel();
+  if (field === "tracking_id" || field === "Courier_Company" || field === "tracking_link") {
     renderFilterPills();
     renderTable();
   }
@@ -3290,6 +3602,8 @@ function renderTable() {
   tbody.innerHTML = pageItems.map(o => {
     const uploaded = o.upload_date ? new Date(o.upload_date).toLocaleDateString() : "—";
     const courierVal = resolveCourier(o);
+    const vendorKey = resolveOrderVendor(o);
+    const wtDisplay = storedWeightToKgStr(o.weight);
     const savedPhone = getLocalPhone(o.tracking_id);
     const waBtn = savedPhone
       ? `<a href="https://wa.me/91${savedPhone}?text=${encodeURIComponent(buildDispatchText(o.customer_name, o.tracking_id, courierVal, o.pincode, o.dispatch_date))}" target="_blank" rel="noopener" class="icon-btn" title="Send WhatsApp">💬</a>`
@@ -3297,22 +3611,558 @@ function renderTable() {
     return `
       <tr>
         <td data-label="Customer Name" data-full="1"><input class="edit-input" value="${sanitize(o.customer_name)}"
-             onchange="saveEdit(${o.id}, 'customer_name', this.value)" style="width:140px;"></td>
+             onchange="saveEdit(${o.id}, 'customer_name', this.value)" style="width:135px;"></td>
         <td data-label="Tracking ID" data-full="1"><input class="edit-input" value="${sanitize(o.tracking_id)}"
-             onchange="saveEdit(${o.id}, 'tracking_id', this.value)" style="width:150px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></td>
+             onchange="saveEdit(${o.id}, 'tracking_id', this.value)" style="width:145px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></td>
+        <td data-label="Vendor">
+          <select class="edit-input" onchange="saveEdit(${o.id}, 'tracking_link', 'vendor:' + this.value)" style="width:128px;">
+            <option value="tirupati" ${vendorKey === "tirupati" ? "selected" : ""}>Tirupati Courier</option>
+            <option value="girdhari" ${vendorKey === "girdhari" ? "selected" : ""}>Girdhari Courier</option>
+            <option value="manish" ${vendorKey === "manish" ? "selected" : ""}>Manish Kalla</option>
+          </select>
+        </td>
         <td data-label="Courier"><input class="edit-input" list="courierOptions" value="${sanitize(courierVal)}"
-             onchange="saveEdit(${o.id}, 'Courier_Company', this.value.trim())" style="width:145px;"></td>
+             onchange="saveEdit(${o.id}, 'Courier_Company', this.value.trim())" style="width:130px;"></td>
         <td data-label="Pincode"><input class="edit-input" value="${sanitize(o.pincode)}"
-             onchange="saveEdit(${o.id}, 'pincode', this.value)" style="width:76px;"></td>
+             onchange="saveEdit(${o.id}, 'pincode', this.value)" style="width:74px;"></td>
         <td data-label="Dispatch Date"><input class="edit-input" value="${sanitize(o.dispatch_date)}"
-             onchange="saveEdit(${o.id}, 'dispatch_date', this.value)" style="width:105px;" placeholder="DD.MM.YYYY"></td>
-        <td data-label="Weight"><input class="edit-input" type="number" step="0.001" value="${o.weight ?? ''}"
-             onchange="saveEdit(${o.id}, 'weight', this.value ? parseFloat(this.value) : null)" style="width:68px;"></td>
+             onchange="saveEdit(${o.id}, 'dispatch_date', this.value)" style="width:102px;" placeholder="DD.MM.YYYY"></td>
+        <td data-label="Wt (kg)"><input class="edit-input" type="number" step="0.001" value="${sanitize(wtDisplay)}"
+             onchange="saveEdit(${o.id}, 'weight', this.value)" style="width:66px;" placeholder="kg"></td>
         <td data-label="Uploaded" style="white-space:nowrap;color:var(--ink-muted);font-size:12px;">${uploaded}</td>
         <td>${waBtn}<button class="icon-btn danger" title="Delete" onclick="deleteOrder(${o.id})">🗑️</button></td>
       </tr>`;
   }).join("");
 }
+
+/* ---------- 3-VENDOR CLICK WORKFLOW & MONTHLY BILLING ENGINE ---------- */
+
+const VENDOR_LABELS = {
+  tirupati: "Tirupati Courier",
+  girdhari: "Girdhari Courier",
+  manish: "Manish Kalla Courier"
+};
+
+const BILL_ZONE_LABELS = {
+  gujarat: "Gujarat",
+  mumbai: "Mumbai",
+  rajasthan: "Rajasthan",
+  assam: "Assam",
+  roi: "Rest of India"
+};
+
+const DEFAULT_VENDOR_RATES_CFG = {
+  effectiveFrom: "01.01.2027",
+  graceGrams: 40,
+  slabMode: "half_kg_after_1kg",
+  billingEmail: "jayantrathi020@gmail.com",
+  vendors: {
+    tirupati: {
+      label: "Tirupati Courier",
+      rates: {
+        gujarat:   { r500: 40, r1000: 65, rAdd500: 30, rBulkKg: 55 },
+        mumbai:    { r500: 45, r1000: 75, rAdd500: 35, rBulkKg: 60 },
+        rajasthan: { r500: 55, r1000: 90, rAdd500: 45, rBulkKg: 75 },
+        assam:     { r500: 85, r1000: 140, rAdd500: 70, rBulkKg: 115 },
+        roi:       { r500: 65, r1000: 105, rAdd500: 50, rBulkKg: 85 }
+      }
+    },
+    girdhari: {
+      label: "Girdhari Courier",
+      rates: {
+        gujarat:   { r500: 38, r1000: 60, rAdd500: 28, rBulkKg: 52 },
+        mumbai:    { r500: 42, r1000: 70, rAdd500: 32, rBulkKg: 58 },
+        rajasthan: { r500: 50, r1000: 85, rAdd500: 40, rBulkKg: 70 },
+        assam:     { r500: 80, r1000: 135, rAdd500: 65, rBulkKg: 110 },
+        roi:       { r500: 60, r1000: 100, rAdd500: 48, rBulkKg: 80 }
+      }
+    },
+    manish: {
+      label: "Manish Kalla Courier",
+      rates: {
+        gujarat:   { r500: 45, r1000: 75, rAdd500: 35, rBulkKg: 62 },
+        mumbai:    { r500: 50, r1000: 85, rAdd500: 40, rBulkKg: 68 },
+        rajasthan: { r500: 35, r1000: 55, rAdd500: 25, rBulkKg: 48 },
+        assam:     { r500: 90, r1000: 150, rAdd500: 75, rBulkKg: 120 },
+        roi:       { r500: 65, r1000: 110, rAdd500: 52, rBulkKg: 88 }
+      }
+    }
+  }
+};
+
+const VENDOR_RATES_STORAGE = "apsara_vendor_rates_v1";
+const UPLOAD_VENDOR_STORAGE = "apsara_active_upload_vendor";
+let vendorRatesCfg = loadVendorRatesConfig();
+let activeUploadVendor = localStorage.getItem(UPLOAD_VENDOR_STORAGE) || "tirupati";
+if (!VENDOR_LABELS[activeUploadVendor]) activeUploadVendor = "tirupati";
+let activeBillVendorFilter = "ALL";
+let rateEditorVendor = "tirupati";
+let rateDraftCfg = null;
+
+function cloneObj(o) {
+  return JSON.parse(JSON.stringify(o));
+}
+
+function loadVendorRatesConfig() {
+  try {
+    const saved = localStorage.getItem(VENDOR_RATES_STORAGE);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.vendors) return parsed;
+    }
+  } catch (_) {}
+  return cloneObj(DEFAULT_VENDOR_RATES_CFG);
+}
+
+fetch("vendor-rates.json")
+  .then(r => (r.ok ? r.json() : null))
+  .then(remote => {
+    if (remote && remote.vendors && !localStorage.getItem(VENDOR_RATES_STORAGE)) {
+      vendorRatesCfg = remote;
+      populateBillMonths();
+      renderBillingPanel();
+    }
+  })
+  .catch(() => {});
+
+function setActiveUploadVendor(v) {
+  if (!VENDOR_LABELS[v]) return;
+  activeUploadVendor = v;
+  localStorage.setItem(UPLOAD_VENDOR_STORAGE, v);
+  const label = VENDOR_LABELS[v];
+  ["tirupati", "girdhari", "manish"].forEach(k => {
+    const btn = document.getElementById("vendorBtn_" + k);
+    if (btn) btn.classList.toggle("active", k === v);
+  });
+  const b1 = document.getElementById("activeVendorBadge");
+  const b2 = document.getElementById("scannerVendorBadge");
+  const b3 = document.getElementById("bulkVendorBadge");
+  const b4 = document.getElementById("manualVendorBadge");
+  if (b1) b1.textContent = "Active: " + label;
+  if (b2) b2.textContent = "Vendor: " + label;
+  if (b3) b3.textContent = "Vendor: " + label;
+  if (b4) b4.textContent = "Vendor: " + (v === "manish" ? "Manish Kalla" : label.replace(" Courier", ""));
+}
+
+setActiveUploadVendor(activeUploadVendor);
+
+function scrollToVendorBills() {
+  const el = document.getElementById("vendorBillingCard");
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function resolveOrderVendor(order) {
+  const link = String(order && order.tracking_link ? order.tracking_link : "").trim().toLowerCase();
+  if (link.startsWith("vendor:")) {
+    const key = link.slice(7);
+    if (VENDOR_LABELS[key]) return key;
+  }
+  const c = String(order && order.Courier_Company ? order.Courier_Company : "").toLowerCase();
+  if (c.includes("girdhari")) return "girdhari";
+  if (c.includes("manish")) return "manish";
+  return "tirupati";
+}
+
+function detectBillingZone(pincode) {
+  const p = String(pincode || "").trim();
+  if (/^(400|401)/.test(p)) return "mumbai";
+  if (/^(36|37|38|39)/.test(p)) return "gujarat";
+  if (/^(30|31|32|33|34)/.test(p)) return "rajasthan";
+  if (/^78[0-8]/.test(p)) return "assam";
+  return "roi";
+}
+
+function parseDMYDate(str) {
+  const m = String(str || "").trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+  if (!m) return null;
+  const d = Number(m[1]);
+  const mo = Number(m[2]);
+  const y = Number(m[3].length === 2 ? "20" + m[3] : m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (Number.isNaN(dt.getTime())) return null;
+  return { y, mo, d, dt, ym: `${y}-${String(mo).padStart(2, "0")}` };
+}
+
+function computeParcelBill(grams, rate, grace, slabMode) {
+  if (!grams || grams <= 0) {
+    return { billedGrams: 0, slabLabel: "Weight missing", graceApplied: false, amount: 0 };
+  }
+  if (grams > 5000 + grace) {
+    const eff = Math.max(1000, grams - grace);
+    const kg = Math.ceil(eff / 1000);
+    return {
+      billedGrams: kg * 1000,
+      slabLabel: `${kg} kg (>5kg bulk)`,
+      graceApplied: grams % 1000 > 0 && grams % 1000 <= grace,
+      amount: kg * (Number(rate.rBulkKg) || 0)
+    };
+  }
+  if (grams <= 500 + grace) {
+    return { billedGrams: 500, slabLabel: "500g", graceApplied: grams > 500, amount: Number(rate.r500) || 0 };
+  }
+  if (grams <= 1000 + grace) {
+    return { billedGrams: 1000, slabLabel: "1kg", graceApplied: grams > 1000, amount: Number(rate.r1000) || 0 };
+  }
+  if (slabMode === "per_kg") {
+    const kg = Math.ceil(Math.max(1000, grams - grace) / 1000);
+    return {
+      billedGrams: kg * 1000,
+      slabLabel: `${kg} kg`,
+      graceApplied: grams % 1000 > 0 && grams % 1000 <= grace,
+      amount: kg * (Number(rate.r1000) || 0)
+    };
+  }
+  const extraGrams = Math.max(0, grams - 1000 - grace);
+  const steps = Math.ceil(extraGrams / 500);
+  const billed = 1000 + steps * 500;
+  return {
+    billedGrams: billed,
+    slabLabel: `${(billed / 1000).toFixed(billed % 1000 === 0 ? 0 : 1)} kg`,
+    graceApplied: grams % 500 > 0 && grams % 500 <= grace,
+    amount: (Number(rate.r1000) || 0) + steps * (Number(rate.rAdd500) || 0)
+  };
+}
+
+function populateBillMonths() {
+  const sel = document.getElementById("billMonthSelect");
+  if (!sel) return;
+  const eff = parseDMYDate(vendorRatesCfg.effectiveFrom || "01.01.2027");
+  const months = new Set();
+  const now = new Date();
+  const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  months.add(eff ? eff.ym : "2027-01");
+  if (!eff || curYm >= eff.ym) months.add(curYm);
+
+  allOrders.forEach(o => {
+    const p = parseDMYDate(o.dispatch_date);
+    if (!p) return;
+    if (eff && p.dt < eff.dt) return;
+    months.add(p.ym);
+  });
+
+  const sorted = Array.from(months).sort().reverse();
+  const prev = sel.value;
+  sel.innerHTML = sorted.map(ym => {
+    const [yy, mm] = ym.split("-").map(Number);
+    const label = new Date(Date.UTC(yy, mm - 1, 1)).toLocaleString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+    return `<option value="${ym}">${label} (1 to End)</option>`;
+  }).join("");
+  if (prev && sorted.includes(prev)) sel.value = prev;
+  else if (sorted.includes(curYm)) sel.value = curYm;
+  else if (sorted.length) sel.value = sorted[0];
+}
+
+function setBillVendorFilter(v, btn) {
+  activeBillVendorFilter = v;
+  document.querySelectorAll("#billVendorTabs .filter-pill").forEach(p => p.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderBillingPanel();
+}
+
+function computeMonthlyBillRows(vendorScope = activeBillVendorFilter) {
+  const sel = document.getElementById("billMonthSelect");
+  const ym = sel && sel.value ? sel.value : "2027-01";
+  const eff = parseDMYDate(vendorRatesCfg.effectiveFrom || "01.01.2027");
+  const grace = Number(vendorRatesCfg.graceGrams ?? 40);
+  const slabMode = vendorRatesCfg.slabMode || "half_kg_after_1kg";
+
+  const out = [];
+  allOrders.forEach(o => {
+    const p = parseDMYDate(o.dispatch_date);
+    if (!p) return;
+    if (eff && p.dt < eff.dt) return;
+    if (p.ym !== ym) return;
+    const vKey = resolveOrderVendor(o);
+    if (vendorScope !== "ALL" && vKey !== vendorScope) return;
+    const zone = detectBillingZone(o.pincode);
+    const vCfg = vendorRatesCfg.vendors[vKey] || vendorRatesCfg.vendors.tirupati;
+    const rate = (vCfg && vCfg.rates && vCfg.rates[zone]) || { r500: 50, r1000: 80, rAdd500: 40, rBulkKg: 70 };
+    const grams = storedWeightToGrams(o.weight);
+    const calc = computeParcelBill(grams, rate, grace, slabMode);
+    out.push({
+      id: o.id,
+      date: o.dispatch_date,
+      awb: o.tracking_id,
+      customer: o.customer_name,
+      vendorKey: vKey,
+      vendorLabel: VENDOR_LABELS[vKey] || "Tirupati Courier",
+      zone,
+      zoneLabel: BILL_ZONE_LABELS[zone],
+      pincode: o.pincode || "—",
+      grams,
+      ...calc
+    });
+  });
+  return out;
+}
+
+function renderBillingPanel() {
+  if (!document.getElementById("vendorBillingCard")) return;
+  const rows = computeMonthlyBillRows(activeBillVendorFilter);
+  const allMonthRows = computeMonthlyBillRows("ALL");
+
+  const descEl = document.getElementById("billPeriodDesc");
+  if (descEl) {
+    descEl.textContent = `Counting from ${vendorRatesCfg.effectiveFrom || "01.01.2027"} onwards • ${vendorRatesCfg.graceGrams ?? 40}gm grace • Customer side par weight kabhi nahi dikhega`;
+  }
+  const emailTargetEl = document.getElementById("billEmailTarget");
+  if (emailTargetEl) emailTargetEl.textContent = vendorRatesCfg.billingEmail || "Set email in Rates";
+
+  const totalActual = rows.reduce((s, r) => s + r.grams, 0);
+  const totalBilled = rows.reduce((s, r) => s + r.billedGrams, 0);
+  const totalAmt = rows.reduce((s, r) => s + r.amount, 0);
+  const graceCnt = rows.filter(r => r.graceApplied).length;
+  const missingWt = rows.filter(r => r.grams <= 0).length;
+
+  document.getElementById("billKpiParcels").textContent = rows.length;
+  document.getElementById("billKpiMissingWt").textContent = missingWt ? `${missingWt} missing weight` : "All weights ready ✓";
+  document.getElementById("billKpiWeight").textContent = `${(totalActual / 1000).toFixed(2)} / ${(totalBilled / 1000).toFixed(1)} kg`;
+  document.getElementById("billKpiGrace").textContent = `${graceCnt} parcels got ${vendorRatesCfg.graceGrams ?? 40}g grace`;
+  document.getElementById("billKpiAmount").textContent = `₹${totalAmt.toLocaleString("en-IN")}`;
+  document.getElementById("billKpiVendorScope").textContent = activeBillVendorFilter === "ALL" ? "All 3 Vendors" : VENDOR_LABELS[activeBillVendorFilter];
+
+  const zoneMap = new Map();
+  Object.keys(BILL_ZONE_LABELS).forEach(z => zoneMap.set(z, { count: 0, actual: 0, billed: 0, amount: 0 }));
+  rows.forEach(r => {
+    const z = zoneMap.get(r.zone);
+    z.count++;
+    z.actual += r.grams;
+    z.billed += r.billedGrams;
+    z.amount += r.amount;
+  });
+  document.getElementById("billZoneSummaryBody").innerHTML = Array.from(zoneMap.entries()).map(([zk, st]) => `
+    <tr>
+      <td style="font-weight:600;">${BILL_ZONE_LABELS[zk]}</td>
+      <td>${st.count}</td>
+      <td>${(st.actual / 1000).toFixed(2)} kg</td>
+      <td>${(st.billed / 1000).toFixed(1)} kg</td>
+      <td style="font-weight:700;color:var(--plum-deep);">₹${st.amount.toLocaleString("en-IN")}</td>
+    </tr>`).join("");
+
+  document.getElementById("billVendorSummaryBody").innerHTML = ["tirupati", "girdhari", "manish"].map(vk => {
+    const vr = allMonthRows.filter(r => r.vendorKey === vk);
+    const bKg = (vr.reduce((s, r) => s + r.billedGrams, 0) / 1000).toFixed(1);
+    const amt = vr.reduce((s, r) => s + r.amount, 0);
+    return `
+      <tr>
+        <td style="font-weight:600;">${VENDOR_LABELS[vk]}</td>
+        <td>${vr.length}</td>
+        <td>${bKg} kg</td>
+        <td style="font-weight:700;color:var(--plum-deep);">₹${amt.toLocaleString("en-IN")}</td>
+      </tr>`;
+  }).join("");
+
+  renderBillingOrdersOnly();
+}
+
+function renderBillingOrdersOnly() {
+  const zf = document.getElementById("billZoneFilter")?.value || "ALL";
+  const rows = computeMonthlyBillRows(activeBillVendorFilter).filter(r => zf === "ALL" || r.zone === zf);
+  const tbody = document.getElementById("billOrdersBody");
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:18px;color:var(--ink-muted);">Selected month (${document.getElementById("billMonthSelect")?.value || ""}) ke liye abhi koi billed order nahi hai — 1 tarik se upload hone wale orders yahan automatically aayenge.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td style="white-space:nowrap;">${sanitize(r.date)}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px;">${sanitize(r.awb)}</td>
+      <td>${sanitize(r.customer)}</td>
+      <td style="white-space:nowrap;">${sanitize(r.vendorLabel)}</td>
+      <td style="white-space:nowrap;">${sanitize(r.zoneLabel)} (${sanitize(r.pincode)})</td>
+      <td>
+        <input class="edit-input" type="number" step="0.01" value="${r.grams > 0 ? (r.grams / 1000).toFixed(2) : ""}"
+               placeholder="kg" onchange="saveEdit(${r.id}, 'weight', this.value)" style="width:68px;padding:4px 6px;font-size:12px;">
+      </td>
+      <td style="white-space:nowrap;">
+        <span class="badge-ready" style="background:var(--surface-soft);color:var(--ink);">${sanitize(r.slabLabel)}</span>
+        ${r.graceApplied ? `<span style="font-size:11px;color:var(--green);font-weight:700;"> ✓ grace</span>` : ""}
+      </td>
+      <td style="font-weight:700;color:var(--plum-deep);white-space:nowrap;">₹${r.amount.toLocaleString("en-IN")}</td>
+    </tr>`).join("");
+}
+
+function openRateSettingsModal() {
+  rateDraftCfg = cloneObj(vendorRatesCfg);
+  document.getElementById("rateStartInput").value = rateDraftCfg.effectiveFrom || "01.01.2027";
+  document.getElementById("rateGraceInput").value = rateDraftCfg.graceGrams ?? 40;
+  document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode || "half_kg_after_1kg";
+  document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail || "jayantrathi020@gmail.com";
+  rateEditorVendor = "tirupati";
+  document.querySelectorAll("#rateEditorVendorTabs .filter-pill").forEach((b, i) => b.classList.toggle("active", i === 0));
+  renderRateModalTable();
+  document.getElementById("rateSettingsModal").classList.add("open");
+}
+
+function closeRateSettingsModal() {
+  document.getElementById("rateSettingsModal").classList.remove("open");
+}
+
+function switchRateEditorVendor(vk, btn) {
+  rateEditorVendor = vk;
+  document.querySelectorAll("#rateEditorVendorTabs .filter-pill").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderRateModalTable();
+}
+
+function updateRateDraftCell(zone, key, val) {
+  if (!rateDraftCfg) return;
+  rateDraftCfg.vendors[rateEditorVendor].rates[zone][key] = Math.max(0, Number(val) || 0);
+}
+
+function renderRateModalTable() {
+  const rates = rateDraftCfg.vendors[rateEditorVendor].rates;
+  document.getElementById("rateModalBody").innerHTML = Object.keys(BILL_ZONE_LABELS).map(z => {
+    const r = rates[z] || { r500: 0, r1000: 0, rAdd500: 0, rBulkKg: 0 };
+    return `
+      <tr>
+        <td style="font-weight:700;">${BILL_ZONE_LABELS[z]}</td>
+        <td><input type="number" class="edit-input" value="${r.r500}" oninput="updateRateDraftCell('${z}','r500',this.value)" style="width:76px;"></td>
+        <td><input type="number" class="edit-input" value="${r.r1000}" oninput="updateRateDraftCell('${z}','r1000',this.value)" style="width:76px;"></td>
+        <td><input type="number" class="edit-input" value="${r.rAdd500}" oninput="updateRateDraftCell('${z}','rAdd500',this.value)" style="width:82px;"></td>
+        <td><input type="number" class="edit-input" value="${r.rBulkKg}" oninput="updateRateDraftCell('${z}','rBulkKg',this.value)" style="width:82px;"></td>
+      </tr>`;
+  }).join("");
+}
+
+function collectDraftMeta() {
+  if (!rateDraftCfg) return;
+  rateDraftCfg.effectiveFrom = document.getElementById("rateStartInput").value.trim() || "01.01.2027";
+  rateDraftCfg.graceGrams = Math.max(0, Number(document.getElementById("rateGraceInput").value) || 0);
+  rateDraftCfg.slabMode = document.getElementById("rateSlabModeSelect").value || "half_kg_after_1kg";
+  rateDraftCfg.billingEmail = document.getElementById("rateEmailInput").value.trim();
+}
+
+function saveRateSettings() {
+  collectDraftMeta();
+  vendorRatesCfg = cloneObj(rateDraftCfg);
+  localStorage.setItem(VENDOR_RATES_STORAGE, JSON.stringify(vendorRatesCfg));
+  closeRateSettingsModal();
+  populateBillMonths();
+  renderBillingPanel();
+  showStatus("Vendor rates saved & bills recalculated ✓");
+}
+
+function downloadVendorRatesJson() {
+  collectDraftMeta();
+  const blob = new Blob([JSON.stringify(rateDraftCfg, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "vendor-rates.json";
+  a.click();
+}
+
+function buildBillPlainText() {
+  const ym = document.getElementById("billMonthSelect")?.value || "2027-01";
+  const rows = computeMonthlyBillRows(activeBillVendorFilter);
+  const lines = [
+    `APSARA FAB — VENDOR BILL (${ym})`,
+    `Scope: ${activeBillVendorFilter === "ALL" ? "All 3 Vendors" : VENDOR_LABELS[activeBillVendorFilter]}`,
+    `Total Parcels: ${rows.length} | Total Amount: ₹${rows.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}`,
+    ""
+  ];
+  ["tirupati", "girdhari", "manish"].forEach(vk => {
+    if (activeBillVendorFilter !== "ALL" && activeBillVendorFilter !== vk) return;
+    const vr = rows.filter(r => r.vendorKey === vk);
+    lines.push(`${VENDOR_LABELS[vk]} (${vr.length} parcels | ₹${vr.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}):`);
+    Object.keys(BILL_ZONE_LABELS).forEach(z => {
+      const zr = vr.filter(r => r.zone === z);
+      if (zr.length) {
+        lines.push(`  - ${BILL_ZONE_LABELS[z]}: ${zr.length} parcels | ₹${zr.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}`);
+      }
+    });
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+
+function emailVendorBill() {
+  const to = vendorRatesCfg.billingEmail || "jayantrathi020@gmail.com";
+  const ym = document.getElementById("billMonthSelect")?.value || "";
+  const subject = `Apsara Fab Monthly Vendor Bill (${ym})`;
+  window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildBillPlainText())}`;
+}
+
+async function exportVendorBillExcel() {
+  const rows = computeMonthlyBillRows(activeBillVendorFilter);
+  if (!rows.length) {
+    showStatus("No orders to export for this period.", true);
+    return;
+  }
+  const XLSXLib = await ensureXlsx();
+  if (!XLSXLib) {
+    showStatus("Excel export library could not load.", true);
+    return;
+  }
+  const wb = XLSXLib.utils.book_new();
+  const orderSheet = rows.map((r, i) => ({
+    "No": i + 1,
+    "Date": r.date,
+    "AWB": r.awb,
+    "Customer Name": r.customer,
+    "Vendor": r.vendorLabel,
+    "Zone / City": r.zoneLabel,
+    "Pincode": r.pincode,
+    "Actual Wt (kg)": Number((r.grams / 1000).toFixed(3)),
+    "Billed Slab": r.slabLabel,
+    "Amount (INR)": r.amount
+  }));
+  XLSXLib.utils.book_append_sheet(wb, XLSXLib.utils.json_to_sheet(orderSheet), "Orders Bill");
+
+  const summaryRows = [];
+  ["tirupati", "girdhari", "manish"].forEach(vk => {
+    Object.keys(BILL_ZONE_LABELS).forEach(z => {
+      const zr = rows.filter(r => r.vendorKey === vk && r.zone === z);
+      if (zr.length) {
+        summaryRows.push({
+          "Vendor": VENDOR_LABELS[vk],
+          "Zone / City": BILL_ZONE_LABELS[z],
+          "Parcels": zr.length,
+          "Actual Wt (kg)": Number((zr.reduce((s, r) => s + r.grams, 0) / 1000).toFixed(3)),
+          "Billed Wt (kg)": Number((zr.reduce((s, r) => s + r.billedGrams, 0) / 1000).toFixed(2)),
+          "Amount (INR)": zr.reduce((s, r) => s + r.amount, 0)
+        });
+      }
+    });
+  });
+  XLSXLib.utils.book_append_sheet(wb, XLSXLib.utils.json_to_sheet(summaryRows), "City-Wise Summary");
+  const ym = document.getElementById("billMonthSelect")?.value || "bill";
+  XLSXLib.writeFile(wb, `apsara-vendor-bill-${ym}.xlsx`);
+}
+
+function printVendorBill() {
+  const ym = document.getElementById("billMonthSelect")?.value || "";
+  const rows = computeMonthlyBillRows(activeBillVendorFilter);
+  const totalAmt = rows.reduce((s, r) => s + r.amount, 0);
+  const win = window.open("", "_blank");
+  if (!win) {
+    showStatus("Allow popups to print PDF bill.", true);
+    return;
+  }
+  const zoneRowsHtml = Object.keys(BILL_ZONE_LABELS).map(z => {
+    const zr = rows.filter(r => r.zone === z);
+    if (!zr.length) return "";
+    return `<tr><td>${BILL_ZONE_LABELS[z]}</td><td>${zr.length}</td><td>${(zr.reduce((s, r) => s + r.grams, 0) / 1000).toFixed(2)} kg</td><td>₹${zr.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}</td></tr>`;
+  }).join("");
+  const orderRowsHtml = rows.map((r, i) =>
+    `<tr><td>${i + 1}</td><td>${sanitize(r.date)}</td><td>${sanitize(r.awb)}</td><td>${sanitize(r.customer)}</td><td>${sanitize(r.vendorLabel)}</td><td>${sanitize(r.zoneLabel)} (${sanitize(r.pincode)})</td><td>${(r.grams / 1000).toFixed(2)} kg</td><td>${sanitize(r.slabLabel)}</td><td>₹${r.amount}</td></tr>`
+  ).join("");
+  win.document.write(`<!DOCTYPE html><html><head><title>Apsara Fab Bill ${ym}</title>
+    <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f5f2f4}</style>
+    </head><body>
+    <h2>Apsara Fab — Monthly Courier Bill (${ym})</h2>
+    <p>Vendor Scope: <strong>${activeBillVendorFilter === "ALL" ? "All 3 Vendors" : VENDOR_LABELS[activeBillVendorFilter]}</strong> | Parcels: <strong>${rows.length}</strong> | Total: <strong>₹${totalAmt.toLocaleString("en-IN")}</strong></p>
+    <h3>City / Zone-Wise Summary</h3>
+    <table><thead><tr><th>Zone / City</th><th>Parcels</th><th>Actual Wt</th><th>Amount</th></tr></thead><tbody>${zoneRowsHtml}</tbody></table>
+    <h3>Order-by-Order Details</h3>
+    <table><thead><tr><th>#</th><th>Date</th><th>AWB</th><th>Customer</th><th>Vendor</th><th>Zone (Pin)</th><th>Actual</th><th>Slab</th><th>Amount</th></tr></thead><tbody>${orderRowsHtml}</tbody></table>
+    <script>window.print();<\/script></body></html>`);
+  win.document.close();
+}
+
+populateBillMonths();
+renderBillingPanel();
 </script>
 </body>
 </html>
