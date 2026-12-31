@@ -1,37 +1,46 @@
 {
   "effectiveFrom": "01.01.2027",
   "graceGrams": 40,
-  "slabMode": "half_kg_after_1kg",
+  "slabMode": "per_kg",
   "billingEmail": "rathiabhishektelicom@gmail.com",
   "vendors": {
     "tirupati": {
       "label": "Tirupati Courier",
+      "slabMode": "per_kg",
       "rates": {
-        "gujarat":   { "r500": 40, "r1000": 65, "rAdd500": 30, "rBulkKg": 55 },
-        "mumbai":    { "r500": 45, "r1000": 75, "rAdd500": 35, "rBulkKg": 60 },
-        "rajasthan": { "r500": 55, "r1000": 90, "rAdd500": 45, "rBulkKg": 75 },
-        "assam":     { "r500": 85, "r1000": 140, "rAdd500": 70, "rBulkKg": 115 },
-        "roi":       { "r500": 65, "r1000": 105, "rAdd500": 50, "rBulkKg": 85 }
+        "local":       { "r500": 20, "r1000": 30, "rAdd500": 15, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 0 },
+        "gujarat":     { "r500": 30, "r1000": 40, "rAdd500": 20, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 0 },
+        "mumbai":      { "r500": 30, "r1000": 40, "rAdd500": 20, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 0 },
+        "maharashtra": { "r500": 50, "r1000": 60, "rAdd500": 30, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 0 },
+        "rajasthan":   { "r500": 55, "r1000": 70, "rAdd500": 35, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 0 },
+        "assam":       { "r500": 0,  "r1000": 0,  "rAdd500": 0,  "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 0 },
+        "roi":         { "r500": 55, "r1000": 70, "rAdd500": 35, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 0 }
       }
     },
     "girdhari": {
       "label": "Girdhari Courier",
+      "slabMode": "per_kg_capped",
       "rates": {
-        "gujarat":   { "r500": 38, "r1000": 60, "rAdd500": 28, "rBulkKg": 52 },
-        "mumbai":    { "r500": 42, "r1000": 70, "rAdd500": 32, "rBulkKg": 58 },
-        "rajasthan": { "r500": 50, "r1000": 85, "rAdd500": 40, "rBulkKg": 70 },
-        "assam":     { "r500": 80, "r1000": 135, "rAdd500": 65, "rBulkKg": 110 },
-        "roi":       { "r500": 60, "r1000": 100, "rAdd500": 48, "rBulkKg": 80 }
+        "local":       { "r500": 30, "r1000": 30, "rAdd500": 15, "rUpTo5kg": 0,   "r5to10": 0,   "rBulkKg": 30 },
+        "gujarat":     { "r500": 30, "r1000": 30, "rAdd500": 15, "rUpTo5kg": 0,   "r5to10": 0,   "rBulkKg": 30 },
+        "mumbai":      { "r500": 40, "r1000": 40, "rAdd500": 20, "rUpTo5kg": 0,   "r5to10": 0,   "rBulkKg": 40 },
+        "maharashtra": { "r500": 50, "r1000": 65, "rAdd500": 35, "rUpTo5kg": 250, "r5to10": 350, "rBulkKg": 30 },
+        "rajasthan":   { "r500": 50, "r1000": 65, "rAdd500": 35, "rUpTo5kg": 250, "r5to10": 350, "rBulkKg": 30 },
+        "assam":       { "r500": 50, "r1000": 65, "rAdd500": 35, "rUpTo5kg": 250, "r5to10": 350, "rBulkKg": 30 },
+        "roi":         { "r500": 50, "r1000": 65, "rAdd500": 35, "rUpTo5kg": 250, "r5to10": 350, "rBulkKg": 30 }
       }
     },
     "manish": {
       "label": "Manish Kalla Courier",
+      "slabMode": "per_kg",
       "rates": {
-        "gujarat":   { "r500": 45, "r1000": 75, "rAdd500": 35, "rBulkKg": 62 },
-        "mumbai":    { "r500": 50, "r1000": 85, "rAdd500": 40, "rBulkKg": 68 },
-        "rajasthan": { "r500": 35, "r1000": 55, "rAdd500": 25, "rBulkKg": 48 },
-        "assam":     { "r500": 90, "r1000": 150, "rAdd500": 75, "rBulkKg": 120 },
-        "roi":       { "r500": 65, "r1000": 110, "rAdd500": 52, "rBulkKg": 88 }
+        "local":       { "r500": 70, "r1000": 70, "rAdd500": 35, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 70 },
+        "gujarat":     { "r500": 70, "r1000": 70, "rAdd500": 35, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 70 },
+        "mumbai":      { "r500": 70, "r1000": 70, "rAdd500": 35, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 70 },
+        "maharashtra": { "r500": 70, "r1000": 70, "rAdd500": 35, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 70 },
+        "rajasthan":   { "r500": 50, "r1000": 50, "rAdd500": 25, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 50 },
+        "assam":       { "r500": 70, "r1000": 70, "rAdd500": 35, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 70 },
+        "roi":         { "r500": 70, "r1000": 70, "rAdd500": 35, "rUpTo5kg": 0, "r5to10": 0, "rBulkKg": 70 }
       }
     }
   }

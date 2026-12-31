@@ -5,11 +5,13 @@ const SUPABASE_URL = process.env.SUPABASE_URL || "https://jfpvjoflqnrneiqsmcxl.s
 const SUPABASE_KEY = process.env.SUPABASE_KEY || "sb_publishable_DdL4eMgYt-krkQIWX9F5wg_GDvg2eun";
 
 const ZONE_LABELS = {
+  local: "Local (Surat)",
   gujarat: "Gujarat",
   mumbai: "Mumbai",
+  maharashtra: "Maharashtra (M-H)",
   rajasthan: "Rajasthan",
   assam: "Assam",
-  roi: "Rest of India",
+  roi: "Other States",
 };
 
 function parseDMY(str) {
@@ -24,19 +26,32 @@ function parseDMY(str) {
 
 function detectZone(pincode) {
   const p = String(pincode || "").trim();
-  if (/^(400|401)/.test(p)) return "mumbai";
+  if (/^39[45]/.test(p)) return "local";
   if (/^(36|37|38|39)/.test(p)) return "gujarat";
+  if (/^(400|401)/.test(p)) return "mumbai";
+  if (/^(40[2-9]|4[1-4])/.test(p)) return "maharashtra";
   if (/^(30|31|32|33|34)/.test(p)) return "rajasthan";
   if (/^78[0-8]/.test(p)) return "assam";
   return "roi";
 }
 
-function extractVendorKey(order) {
-  const link = String(order.tracking_link || "").trim().toLowerCase();
-  if (link.startsWith("vendor:")) {
-    const key = link.slice(7);
-    if (key === "tirupati" || key === "girdhari" || key === "manish") return key;
+function parseOrderMeta(order) {
+  const link = String(order.tracking_link || "").trim();
+  const out = { vendor: "", isCod: false, codAmount: 0 };
+  for (const part of link.split("|")) {
+    const [k, v] = part.split(":");
+    if (k === "vendor" && (v === "tirupati" || v === "girdhari" || v === "manish")) out.vendor = v;
+    if (k === "cod") {
+      out.isCod = true;
+      out.codAmount = Math.max(0, Number(v) || 0);
+    }
   }
+  return out;
+}
+
+function extractVendorKey(order) {
+  const meta = parseOrderMeta(order);
+  if (meta.vendor) return meta.vendor;
   const c = String(order.Courier_Company || "").toLowerCase();
   if (c.includes("tirupati")) return "tirupati";
   if (c.includes("girdhari")) return "girdhari";
@@ -46,30 +61,60 @@ function extractVendorKey(order) {
 
 function computeCharge(grams, rate, grace, slabMode) {
   if (!grams || grams <= 0) {
-    return { billedGrams: 0, slabLabel: "Weight missing", amount: 0 };
+    return { billedGrams: 0, slabLabel: "Weight missing", amount: 0, flagged: false };
+  }
+  const r500 = Number(rate.r500) || 0;
+  const r1000 = Number(rate.r1000) || 0;
+  const rAdd500 = Number(rate.rAdd500) || 0;
+  const rUpTo5kg = Number(rate.rUpTo5kg) || 0;
+  const r5to10 = Number(rate.r5to10) || 0;
+  const rBulkKg = Number(rate.rBulkKg) || 0;
+
+  if (grams > 10000 + grace) {
+    if (rBulkKg <= 0) return { billedGrams: grams, slabLabel: "— (>10kg N/A)", amount: 0, flagged: true };
+    const kg = Math.ceil(Math.max(1000, grams - grace) / 1000);
+    return { billedGrams: kg * 1000, slabLabel: `${kg} kg (10kg+ @₹${rBulkKg}/kg)`, amount: kg * rBulkKg, flagged: false };
   }
   if (grams > 5000 + grace) {
-    const effective = Math.max(1000, grams - grace);
-    const kg = Math.ceil(effective / 1000);
-    return { billedGrams: kg * 1000, slabLabel: `${kg} kg (>5kg bulk)`, amount: kg * rate.rBulkKg };
+    if (r5to10 > 0) return { billedGrams: 10000, slabLabel: "5–10kg flat", amount: r5to10, flagged: false };
+    if (rBulkKg <= 0) return { billedGrams: grams, slabLabel: "— (>5kg Check)", amount: 0, flagged: true };
+    const kg = Math.ceil(Math.max(1000, grams - grace) / 1000);
+    return { billedGrams: kg * 1000, slabLabel: `${kg} kg (>5kg)`, amount: kg * rBulkKg, flagged: false };
   }
   if (grams <= 500 + grace) {
-    return { billedGrams: 500, slabLabel: "500g", amount: rate.r500 };
+    if (r500 <= 0) return { billedGrams: 500, slabLabel: "— (Check)", amount: 0, flagged: true };
+    return { billedGrams: 500, slabLabel: "500g", amount: r500, flagged: false };
   }
   if (grams <= 1000 + grace) {
-    return { billedGrams: 1000, slabLabel: "1kg", amount: rate.r1000 };
+    if (r1000 <= 0) return { billedGrams: 1000, slabLabel: "— (Check)", amount: 0, flagged: true };
+    return { billedGrams: 1000, slabLabel: "1kg", amount: r1000, flagged: false };
   }
-  if (slabMode === "per_kg") {
+  if (slabMode === "flat_5kg" && rUpTo5kg > 0) {
+    return { billedGrams: 5000, slabLabel: "1–5kg flat", amount: rUpTo5kg, flagged: false };
+  }
+  if (slabMode === "per_kg_capped" || slabMode === "per_kg") {
+    if (r1000 <= 0) return { billedGrams: grams, slabLabel: "— (Check)", amount: 0, flagged: true };
     const kg = Math.ceil(Math.max(1000, grams - grace) / 1000);
-    return { billedGrams: kg * 1000, slabLabel: `${kg} kg`, amount: kg * rate.r1000 };
+    const raw = kg * r1000;
+    const capped = slabMode === "per_kg_capped" && rUpTo5kg > 0 && raw > rUpTo5kg;
+    return {
+      billedGrams: kg * 1000,
+      slabLabel: capped ? `${kg} kg (5kg cap ₹${rUpTo5kg})` : `${kg} kg`,
+      amount: capped ? rUpTo5kg : raw,
+      flagged: false,
+    };
   }
+  if (r1000 <= 0) return { billedGrams: grams, slabLabel: "— (Check)", amount: 0, flagged: true };
   const extraGrams = Math.max(0, grams - 1000 - grace);
   const steps = Math.ceil(extraGrams / 500);
   const billed = 1000 + steps * 500;
+  const raw = r1000 + steps * rAdd500;
+  const capped = rUpTo5kg > 0 && raw > rUpTo5kg;
   return {
     billedGrams: billed,
     slabLabel: `${(billed / 1000).toFixed(billed % 1000 === 0 ? 0 : 1)} kg`,
-    amount: rate.r1000 + steps * rate.rAdd500,
+    amount: capped ? rUpTo5kg : raw,
+    flagged: false,
   };
 }
 
@@ -133,11 +178,12 @@ async function main() {
     if (parsedDate.y !== y || parsedDate.mo !== mo) continue;
 
     const vendorKey = extractVendorKey(o);
+    const meta = parseOrderMeta(o);
     const vendorCfg = cfg.vendors[vendorKey] || cfg.vendors.tirupati;
     const zone = detectZone(o.pincode);
     const rate = vendorCfg.rates[zone] || vendorCfg.rates.roi;
     const grams = Number(o.weight) > 0 ? Number(o.weight) : 0;
-    const calc = computeCharge(grams, rate, grace, slabMode);
+    const calc = computeCharge(grams, rate, grace, vendorCfg.slabMode || slabMode);
     billedRows.push({
       date: o.dispatch_date,
       awb: o.tracking_id,
@@ -148,14 +194,19 @@ async function main() {
       zoneLabel: ZONE_LABELS[zone],
       pincode: o.pincode || "",
       grams,
+      isCod: meta.isCod,
+      codAmount: meta.codAmount,
       ...calc,
     });
   }
 
+  const codRows = billedRows.filter((r) => r.isCod);
   let textLines = [
     `APSARA FAB — MONTHLY VENDOR COURIER BILL (${monthLabel})`,
     `Period: 01.${String(mo).padStart(2, "0")}.${y} to End of Month | Grace: ${grace}g`,
-    `Total Parcels: ${billedRows.length} | Grand Total: ₹${billedRows.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}`,
+    `Total Parcels: ${billedRows.length} (Prepaid: ${billedRows.length - codRows.length}, COD: ${codRows.length})`,
+    `Total Courier Bill: ₹${billedRows.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}`,
+    `Total COD Collection Value: ₹${codRows.reduce((s, r) => s + r.codAmount, 0).toLocaleString("en-IN")}`,
     "",
   ];
 

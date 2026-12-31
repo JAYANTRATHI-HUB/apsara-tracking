@@ -1046,6 +1046,64 @@
     .admin-page-bar { top: 58px; }
     .admin-page-bar-inner { padding: 8px 12px; gap: 6px; }
     .page-tab-btn { flex: 1; justify-content: center; padding: 9px 10px; font-size: 12.5px; }
+    #page_cod table { display: table; width: max-content; min-width: 100%; }
+    #page_cod thead { display: table-header-group; }
+    #page_cod tbody { display: table-row-group; width: auto; }
+    #page_cod tbody tr { display: table-row; margin: 0; border-radius: 0; padding: 0; background: transparent; border: none; }
+    #page_cod tbody td { display: table-cell; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+    #page_cod tbody td::before { content: none !important; }
+    #page_cod tbody td:last-child { padding-top: 7px; border-top: none; }
+    #page_cod tbody td .edit-input { width: auto !important; font-size: 13px !important; }
+  }
+  .pay-mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+  }
+  .pay-toggle-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .pay-pill {
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink-muted);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .pay-pill.active-prepaid { background: var(--plum-deep); border-color: var(--plum-deep); color: #fff; }
+  .pay-pill.active-cod { background: #b45309; border-color: #b45309; color: #fff; }
+  .cod-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #fef3c7;
+    color: #92400e;
+    white-space: nowrap;
+  }
+  #printBillArea { display: none; }
+  @media print {
+    body > *:not(#printBillArea) { display: none !important; }
+    #printBillArea {
+      display: block !important;
+      padding: 18px;
+      color: #111;
+      background: #fff;
+      font-family: system-ui, sans-serif;
+    }
+    #printBillArea table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 11.5px; }
+    #printBillArea th, #printBillArea td { border: 1px solid #d4d4d4; padding: 6px 8px; text-align: left; }
+    #printBillArea th { background: #f4f1f3; }
   }
 </style>
 </head>
@@ -1102,7 +1160,10 @@
         📋 All Orders <span class="page-tab-count" id="navOrdersCount">0</span>
       </button>
       <button type="button" class="page-tab-btn" id="navTab_dashboard" onclick="switchAdminPage('dashboard')">
-        📊 Dashboard &amp; Bills
+        📊 Vendor Bills
+      </button>
+      <button type="button" class="page-tab-btn" id="navTab_cod" onclick="switchAdminPage('cod')">
+        💵 COD Bill <span class="page-tab-count" id="navCodCount">0</span>
       </button>
     </div>
   </div>
@@ -1123,16 +1184,26 @@
       <div class="vendor-picker-grid">
         <button type="button" class="vendor-pick-btn active" id="vendorBtn_tirupati" onclick="setActiveUploadVendor('tirupati')">
           <div class="vendor-pick-title">🟠 Tirupati Courier</div>
-          <div class="vendor-pick-sub">Gujarat &amp; Mumbai rates alag</div>
+          <div class="vendor-pick-sub">Local 20/30 • Guj/Mum 30/40 • MH 50/60</div>
         </button>
         <button type="button" class="vendor-pick-btn" id="vendorBtn_girdhari" onclick="setActiveUploadVendor('girdhari')">
           <div class="vendor-pick-title">🟣 Girdhari Courier</div>
-          <div class="vendor-pick-sub">Gujarat, Mumbai, Assam alag</div>
+          <div class="vendor-pick-sub">Guj ₹30 • Mum ₹40 • Other 50/65/250/350</div>
         </button>
         <button type="button" class="vendor-pick-btn" id="vendorBtn_manish" onclick="setActiveUploadVendor('manish')">
           <div class="vendor-pick-title">🔵 Manish Kalla Courier</div>
-          <div class="vendor-pick-sub">Rajasthan &amp; &gt;5kg rates alag</div>
+          <div class="vendor-pick-sub">Rajasthan ₹50/kg • All Other ₹70/kg</div>
         </button>
+      </div>
+      <div class="pay-mode-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.04em;">Parcel Type:</span>
+          <div class="pay-toggle-group">
+            <button type="button" class="pay-pill active-prepaid" id="payMode_prepaid" onclick="setActivePaymentMode('prepaid')">💳 Regular / Prepaid</button>
+            <button type="button" class="pay-pill" id="payMode_cod" onclick="setActivePaymentMode('cod')">💵 COD Parcel (Ask ₹)</button>
+          </div>
+        </div>
+        <span id="codModeHint" style="font-size:12px;color:var(--ink-muted);">Prepaid mode active — COD ke liye "COD Parcel" click karein</span>
       </div>
     </section>
 
@@ -1209,6 +1280,10 @@
             <label for="f_weight">Weight (kg) — optional</label>
             <input id="f_weight" type="number" step="0.01" placeholder="e.g. 1.2">
           </div>
+          <div>
+            <label for="f_codAmount">COD Amount (₹) — if COD</label>
+            <input id="f_codAmount" type="number" step="1" min="0" placeholder="Leave blank if Prepaid">
+          </div>
         </div>
         <div class="row-actions">
           <button class="btn btn-primary" id="addBtn" onclick="addOrder()">Add Order</button>
@@ -1263,6 +1338,7 @@
                   <th>Tracking / AWB</th>
                   <th>Vendor</th>
                   <th>Courier</th>
+                  <th>COD ₹</th>
                   <th>Mobile</th>
                   <th>Pincode</th>
                   <th>Dispatch Date</th>
@@ -1396,11 +1472,13 @@
           <h3 style="font-size:13.5px;margin:0;color:var(--plum-deep);">📋 Order-by-Order Bill Breakdown</h3>
           <select id="billZoneFilter" onchange="renderBillingOrdersOnly()" style="width:auto;padding:6px 10px;font-size:12.5px;">
             <option value="ALL">All Zones</option>
+            <option value="local">Local (Surat)</option>
             <option value="gujarat">Gujarat</option>
             <option value="mumbai">Mumbai</option>
+            <option value="maharashtra">Maharashtra (M-H)</option>
             <option value="rajasthan">Rajasthan</option>
             <option value="assam">Assam</option>
-            <option value="roi">Rest of India</option>
+            <option value="roi">Other States</option>
           </select>
         </div>
         <div class="bulk-preview-scroll" style="max-height:320px;">
@@ -1423,6 +1501,111 @@
       </div>
     </section>
     </div> <!-- /#page_dashboard -->
+
+    <!-- PAGE 4: COD SYSTEM & BILL -->
+    <div id="page_cod" class="admin-page" style="display:none;">
+      <section class="card" id="codBillingCard">
+        <div class="card-head" style="align-items:center;margin-bottom:10px;">
+          <div>
+            <h2 class="card-title">💵 COD System &amp; Separate Bill (1–30/31)</h2>
+            <p class="card-desc" id="codPeriodDesc">COD parcels ka alag hisab — parcel COD amount (₹), courier charge, aur settlement status</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="codMonthSelect" onchange="renderCodPage()" style="width:auto;padding:7px 10px;font-size:13px;"></select>
+            <button type="button" class="btn btn-soft btn-sm" onclick="printCodBill()">🖨️ Print / PDF</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="exportCodBillExcel()">📥 Excel Bill</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="emailCodBill()">📧 Mail COD Bill</button>
+          </div>
+        </div>
+
+        <div class="filter-pills" id="codVendorTabs">
+          <button type="button" class="filter-pill active" onclick="setCodVendorFilter('ALL', this)">All 3 Vendors</button>
+          <button type="button" class="filter-pill" onclick="setCodVendorFilter('tirupati', this)">🟠 Tirupati Courier</button>
+          <button type="button" class="filter-pill" onclick="setCodVendorFilter('girdhari', this)">🟣 Girdhari Courier</button>
+          <button type="button" class="filter-pill" onclick="setCodVendorFilter('manish', this)">🔵 Manish Kalla Courier</button>
+        </div>
+
+        <div class="bill-kpis">
+          <div class="bill-kpi">
+            <div class="bill-kpi-label">COD Parcels</div>
+            <div class="bill-kpi-val" id="codKpiParcels">0</div>
+            <div class="bill-kpi-sub" id="codKpiSettled">0 settled</div>
+          </div>
+          <div class="bill-kpi">
+            <div class="bill-kpi-label">Total COD Value</div>
+            <div class="bill-kpi-val" id="codKpiValue" style="color:#92400e;">₹0</div>
+            <div class="bill-kpi-sub">Customer collection amount</div>
+          </div>
+          <div class="bill-kpi">
+            <div class="bill-kpi-label">Courier Charges</div>
+            <div class="bill-kpi-val" id="codKpiFreight">₹0</div>
+            <div class="bill-kpi-sub">Zone + kg slab bill</div>
+          </div>
+          <div class="bill-kpi">
+            <div class="bill-kpi-label">Net Receivable</div>
+            <div class="bill-kpi-val" id="codKpiNet" style="color:var(--green);">₹0</div>
+            <div class="bill-kpi-sub">COD value minus courier bill</div>
+          </div>
+        </div>
+
+        <div class="two-col" style="margin-top:8px;">
+          <div>
+            <h3 style="font-size:13.5px;margin:0 0 8px;color:var(--plum-deep);">🏙️ COD City / Zone Summary</h3>
+            <div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>City / Zone</th>
+                    <th>Parcels</th>
+                    <th>COD ₹</th>
+                    <th>Courier ₹</th>
+                  </tr>
+                </thead>
+                <tbody id="codZoneSummaryBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3 style="font-size:13.5px;margin:0 0 8px;color:var(--plum-deep);">🚚 COD Vendor Summary</h3>
+            <div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Vendor</th>
+                    <th>Parcels</th>
+                    <th>COD ₹</th>
+                    <th>Courier ₹</th>
+                  </tr>
+                </thead>
+                <tbody id="codVendorSummaryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <h3 style="font-size:13.5px;margin:0 0 8px;color:var(--plum-deep);">📋 COD Order-by-Order Bill</h3>
+          <div class="bulk-preview-scroll" style="max-height:360px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>AWB</th>
+                  <th>Customer</th>
+                  <th>Vendor</th>
+                  <th>Zone (Pin)</th>
+                  <th>Wt (kg)</th>
+                  <th>Courier ₹</th>
+                  <th>COD Amount ₹</th>
+                  <th>Settled</th>
+                </tr>
+              </thead>
+              <tbody id="codOrdersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div> <!-- /#page_cod -->
 
     <!-- PAGE 2: ALL ORDERS -->
     <div id="page_orders" class="admin-page" style="display:none;">
@@ -1459,6 +1642,7 @@
               <th>Tracking ID</th>
               <th>Vendor</th>
               <th>Courier</th>
+              <th>Type / COD ₹</th>
               <th>Pincode</th>
               <th>Dispatch Date</th>
               <th>Wt (kg)</th>
@@ -1561,6 +1745,16 @@
       <button type="button" class="filter-pill" onclick="switchRateEditorVendor('manish', this)">🔵 Manish Kalla Courier</button>
     </div>
 
+    <div style="margin-bottom:10px;">
+      <label for="rateVendorSlabSelect">Selected Vendor Slab Formula</label>
+      <select id="rateVendorSlabSelect" onchange="updateVendorSlabMode(this.value)">
+        <option value="per_kg">Per-KG Multiple (500g rate, 1kg rate, >1kg × 1kg rate)</option>
+        <option value="per_kg_capped">Per-KG + 5kg Cap / 5–10kg Flat / 10kg+ Rate (Girdhari style)</option>
+        <option value="half_kg_after_1kg">1kg rate + extra 500g multiple</option>
+        <option value="flat_5kg">Flat 1–5kg rate + 5–10kg flat + 10kg+ rate</option>
+      </select>
+    </div>
+
     <div class="bulk-preview-scroll">
       <table>
         <thead>
@@ -1568,8 +1762,10 @@
             <th>City / Zone</th>
             <th>500g (₹)</th>
             <th>1kg (₹)</th>
-            <th>+500g Extra (₹)</th>
-            <th>&gt;5kg / kg (₹)</th>
+            <th>+500g (₹)</th>
+            <th>5kg Cap (₹)</th>
+            <th>5–10kg (₹)</th>
+            <th>10kg+ /kg (₹)</th>
           </tr>
         </thead>
         <tbody id="rateModalBody"></tbody>
@@ -1593,6 +1789,7 @@
   </div>
 </div>
 
+<div id="printBillArea" style="display:none;"></div>
 <div id="globalStatus"></div>
 
 <script>
@@ -1971,6 +2168,8 @@ function updateStats() {
   document.getElementById("statTirPost").textContent = `${tirCount} / ${postCount}`;
   const navCnt = document.getElementById("navOrdersCount");
   if (navCnt) navCnt.textContent = allOrders.length;
+  const codCnt = document.getElementById("navCodCount");
+  if (codCnt) codCnt.textContent = allOrders.filter(o => parseOrderMeta(o).isCod).length;
 }
 
 function findOrderByTracking(trackingId) {
@@ -2008,6 +2207,7 @@ async function loadOrders() {
   renderTable();
   populateBillMonths();
   renderBillingPanel();
+  if (typeof renderCodPage === "function") renderCodPage();
   if (typeof csvParsedRows !== "undefined" && csvParsedRows.length > 0) {
     renderBulkPreview();
   }
@@ -2044,6 +2244,9 @@ async function addOrder() {
   const pincode = document.getElementById("f_pincode").value.trim();
   const dispatch = document.getElementById("f_dispatch").value.trim();
   const weightRaw = document.getElementById("f_weight").value.trim();
+  const codRaw = (document.getElementById("f_codAmount")?.value || "").trim();
+  const codAmt = codRaw ? Math.max(0, Math.round(parseFloat(codRaw) || 0)) : 0;
+  const isCodOrder = codAmt > 0 || activePaymentMode === "cod";
   const msgEl = document.getElementById("addMsg");
   const btn = document.getElementById("addBtn");
 
@@ -2052,6 +2255,11 @@ async function addOrder() {
 
   if (!name || !tracking || !pincode) {
     msgEl.textContent = "Name, Tracking ID and Pincode are required.";
+    msgEl.className = "inline-msg err";
+    return;
+  }
+  if (activePaymentMode === "cod" && codAmt <= 0) {
+    msgEl.textContent = "COD mode active hai — please COD Amount (₹) daalein.";
     msgEl.className = "inline-msg err";
     return;
   }
@@ -2072,7 +2280,7 @@ async function addOrder() {
     pincode: pincode,
     dispatch_date: dispatch || null,
     Courier_Company: getCourier(tracking),
-    tracking_link: "vendor:" + activeUploadVendor,
+    tracking_link: encodeOrderMeta({ vendor: activeUploadVendor, isCod: isCodOrder, codAmount: codAmt }),
     weight: weightToGrams(weightRaw)
   };
 
@@ -2093,6 +2301,8 @@ async function addOrder() {
   document.getElementById("f_tracking").value = "";
   document.getElementById("f_pincode").value = "";
   document.getElementById("f_weight").value = "";
+  const codInp = document.getElementById("f_codAmount");
+  if (codInp) codInp.value = "";
   document.getElementById("f_dispatch").value = todayDDMMYYYY();
   updateManualCourierPreview();
   loadOrders();
@@ -2217,16 +2427,24 @@ function extractRowsFromMatrix(matrix) {
     const customerName = String(row[colMap.nameIdx] ?? "").replace(/\s+/g, " ").trim();
     if (!trackingId || !customerName) continue;
 
+    const partyText = colMap.partyIdx >= 0 ? String(row[colMap.partyIdx] ?? "").trim() : "";
+    const partyCodMatch = partyText.match(/\bcod\b[^\d]*(\d+(?:\.\d+)?)/i);
+    const hasCodWord = /\bcod\b/i.test(partyText) || /^esac/i.test(trackingId);
+    const parsedCod = partyCodMatch ? Math.round(Number(partyCodMatch[1])) : 0;
+    const isCodRow = activePaymentMode === "cod" || hasCodWord || parsedCod > 0;
+
     parsed.push({
       customer_name: customerName,
       tracking_id: trackingId,
       vendor: activeUploadVendor,
+      isCod: isCodRow,
+      codAmount: parsedCod,
       pincode: colMap.pinIdx >= 0 ? cleanPincodeCell(row[colMap.pinIdx]) : "",
       dispatch_date: colMap.dateIdx >= 0 ? cleanExcelDate(row[colMap.dateIdx]) : todayDDMMYYYY(),
       Courier_Company: getCourier(trackingId),
       weight: colMap.wtIdx >= 0 ? cleanWeightCell(row[colMap.wtIdx]) : null,
       phone: colMap.phoneIdx >= 0 ? cleanPhoneCell(row[colMap.phoneIdx]) : "",
-      party: colMap.partyIdx >= 0 ? String(row[colMap.partyIdx] ?? "").trim() : "",
+      party: partyText,
       checked: true,
       dupReason: ""
     });
@@ -2335,6 +2553,22 @@ function updateBulkRowVendor(idx, val) {
   row.vendor = VENDOR_LABELS[val] ? val : activeUploadVendor;
 }
 
+function updateBulkRowCod(idx, val) {
+  const row = csvParsedRows[idx];
+  if (!row) return;
+  const amt = Math.max(0, Math.round(parseFloat(val) || 0));
+  row.codAmount = amt;
+  if (amt > 0) row.isCod = true;
+}
+
+function toggleBulkRowCod(idx, checked) {
+  const row = csvParsedRows[idx];
+  if (!row) return;
+  row.isCod = checked;
+  if (!checked) row.codAmount = 0;
+  renderBulkPreview();
+}
+
 function renderBulkPreview() {
   recomputeBulkDuplicateFlags();
   const total = csvParsedRows.length;
@@ -2375,6 +2609,14 @@ function renderBulkPreview() {
           </select>
         </td>
         <td><input class="edit-input" list="courierOptions" value="${sanitize(r.Courier_Company)}" ${isDup ? "disabled" : ""} onchange="updateBulkRowCourier(${idx}, this.value)" style="width:120px;padding:4px 7px;font-size:12px;"></td>
+        <td style="white-space:nowrap;">
+          <label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:11px;text-transform:none;letter-spacing:0;">
+            <input type="checkbox" ${r.isCod ? "checked" : ""} ${isDup ? "disabled" : ""} onchange="toggleBulkRowCod(${idx}, this.checked)">
+            ${r.isCod
+              ? `<input type="number" class="edit-input" value="${r.codAmount || ""}" placeholder="₹" ${isDup ? "disabled" : ""} oninput="updateBulkRowCod(${idx}, this.value)" style="width:62px;padding:3px 5px;font-size:11.5px;">`
+              : `<span style="color:var(--ink-muted);">Prepaid</span>`}
+          </label>
+        </td>
         <td style="font-size:12px;white-space:nowrap;">${sanitize(r.phone || "—")}</td>
         <td style="font-size:12px;white-space:nowrap;">${sanitize(r.pincode || "—")}</td>
         <td style="font-size:12px;white-space:nowrap;">${sanitize(r.dispatch_date || "—")}</td>
@@ -2383,7 +2625,7 @@ function renderBulkPreview() {
       </tr>`;
   }).join("");
 
-  previewBody.innerHTML = rowsHtml || `<tr><td colspan="11" style="text-align:center;padding:18px;color:var(--ink-muted);">All rows in this file are already uploaded on the website.</td></tr>`;
+  previewBody.innerHTML = rowsHtml || `<tr><td colspan="12" style="text-align:center;padding:18px;color:var(--ink-muted);">All rows in this file are already uploaded on the website.</td></tr>`;
 
   const selectAllEl = document.getElementById("bulkSelectAllChk");
   if (selectAllEl) {
@@ -2518,7 +2760,11 @@ async function uploadCsv() {
     pincode: r.pincode || null,
     dispatch_date: r.dispatch_date || todayDDMMYYYY(),
     Courier_Company: r.Courier_Company || getCourier(r.tracking_id),
-    tracking_link: "vendor:" + (r.vendor || activeUploadVendor),
+    tracking_link: encodeOrderMeta({
+      vendor: r.vendor || activeUploadVendor,
+      isCod: Boolean(r.isCod),
+      codAmount: r.codAmount || 0
+    }),
     weight: weightToGrams(r.weight)
   }));
 
@@ -2963,7 +3209,8 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
   "tracking_id": "printed tracking/AWB/docket number on the sticker (uppercase, no spaces, empty string if unreadable)",
   "courier_name": "courier company name printed on the sticker",
   "pincode": "6-digit destination delivery pincode (empty string if unreadable)",
-  "phone": "recipient 10-digit mobile number (digits only, no +91, empty string if not shown)"
+  "phone": "recipient 10-digit mobile number (digits only, no +91, empty string if not shown)",
+  "cod_amount": "if COD / Cash on Delivery amount is printed on slip, digits only (else empty string)"
 }`;
 
   const discovered = await discoverGeminiModels(geminiKey);
@@ -3039,6 +3286,8 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
         const tid = String(parsed.tracking_id || "").replace(/\s+/g, "").toUpperCase();
         const rawCourier = String(parsed.courier_name || "").trim();
         const rawPhone = String(parsed.phone || "").replace(/\D/g, "").slice(-10);
+        const rawCod = String(parsed.cod_amount || "").replace(/[^\d.]/g, "");
+        const codVal = rawCod ? Math.round(parseFloat(rawCod)) : 0;
 
         cachedModelsKey = geminiKey;
         cachedWorkingModel = model;
@@ -3048,6 +3297,7 @@ Return ONLY a valid JSON object (no markdown, no extra text) with these exact ke
           tracking_id: tid,
           pincode: String(parsed.pincode || "").replace(/\D/g, "").slice(0, 6),
           phone: /^[6-9]\d{9}$/.test(rawPhone) ? rawPhone : "",
+          codAmount: Number.isFinite(codVal) && codVal > 0 ? codVal : 0,
           dispatch_date: todayDDMMYYYY(),
           courier: normalizeStickerCourier(rawCourier, tid),
           detectedCourierLabel: rawCourier,
@@ -3093,6 +3343,8 @@ async function enqueueParcelFiles(files) {
         dispatch_date: todayDDMMYYYY(),
         courier: "Delhivery",
         vendor: activeUploadVendor,
+        isCod: activePaymentMode === "cod",
+        codAmount: "",
         weightKg: "",
         detectedCourierLabel: "",
         rawDebug: ""
@@ -3168,6 +3420,10 @@ async function processScanItem(item) {
         item.tracking_id = finalTid;
         item.pincode = aiRes.pincode;
         item.phone = aiRes.phone || "";
+        if (aiRes.codAmount > 0) {
+          item.isCod = true;
+          item.codAmount = String(aiRes.codAmount);
+        }
         item.dispatch_date = aiRes.dispatch_date;
         if (item.phone && finalTid) saveLocalPhone(finalTid, item.phone);
         item.courier = normalizeStickerCourier(aiRes.detectedCourierLabel, finalTid);
@@ -3192,15 +3448,18 @@ async function processScanItem(item) {
     }
 
     const autoUpload = document.getElementById("autoUploadToggle").checked;
-    if (autoUpload && item.customer_name && item.tracking_id && /^\d{6}$/.test(item.pincode)) {
+    const needsCodAmt = item.isCod && !(Number(item.codAmount) > 0);
+    if (autoUpload && !needsCodAmt && item.customer_name && item.tracking_id && /^\d{6}$/.test(item.pincode)) {
       item.statusMsg = "Uploading to website...";
       renderScanQueue();
       await uploadScanItem(item.id, true);
     } else {
       item.status = "ready";
-      item.statusMsg = (item.customer_name && item.tracking_id && item.pincode)
-        ? "Ready to upload"
-        : "Check missing field(s) & upload";
+      item.statusMsg = needsCodAmt
+        ? "Enter COD ₹ amount to upload"
+        : (item.customer_name && item.tracking_id && item.pincode)
+          ? "Ready to upload"
+          : "Check missing field(s) & upload";
       renderScanQueue();
     }
   } catch (err) {
@@ -3275,6 +3534,12 @@ async function uploadScanItem(id, isAuto = false) {
     return;
   }
 
+  const codAmt = item.isCod ? Math.max(0, Math.round(parseFloat(item.codAmount) || 0)) : 0;
+  if (item.isCod && codAmt <= 0) {
+    showStatus("COD parcel ka kitna ₹ amount hai woh daalein!", true);
+    return;
+  }
+
   if (phoneClean) saveLocalPhone(tracking, phoneClean);
 
   if (isDuplicateTracking(tracking)) {
@@ -3293,7 +3558,11 @@ async function uploadScanItem(id, isAuto = false) {
     pincode: pincode,
     dispatch_date: dispatch || null,
     Courier_Company: courierVal,
-    tracking_link: "vendor:" + (item.vendor || activeUploadVendor),
+    tracking_link: encodeOrderMeta({
+      vendor: item.vendor || activeUploadVendor,
+      isCod: Boolean(item.isCod),
+      codAmount: codAmt
+    }),
     weight: weightToGrams(item.weightKg)
   };
 
@@ -3420,6 +3689,20 @@ function renderScanQueue() {
               <input type="number" step="0.01" value="${sanitize(item.weightKg || "")}" ${disabledAttr}
                      placeholder="e.g. 0.90"
                      oninput="updateScanField(${item.id}, 'weightKg', this.value)">
+            </div>
+            <div>
+              <label>Parcel Type / COD (₹)</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-size:12px;text-transform:none;letter-spacing:0;white-space:nowrap;">
+                  <input type="checkbox" ${item.isCod ? "checked" : ""} ${disabledAttr}
+                         onchange="updateScanField(${item.id}, 'isCod', this.checked);renderScanQueue()"> COD
+                </label>
+                ${item.isCod ? `
+                  <input type="number" min="1" step="1" value="${sanitize(item.codAmount || "")}" ${disabledAttr}
+                         placeholder="COD ₹ amount" style="border-color:#d97706;background:#fffbeb;"
+                         oninput="updateScanField(${item.id}, 'codAmount', this.value)">
+                ` : `<span style="font-size:12px;color:var(--ink-muted);">Regular Prepaid</span>`}
+              </div>
             </div>
             <div>
               <label>Customer Phone (Msg)</label>
@@ -3555,6 +3838,7 @@ async function saveEdit(id, field, value) {
   }
   updateStats();
   renderBillingPanel();
+  if (typeof renderCodPage === "function") renderCodPage();
   if (field === "tracking_id" || field === "Courier_Company" || field === "tracking_link") {
     renderFilterPills();
     renderTable();
@@ -3689,6 +3973,7 @@ function renderTable() {
   tbody.innerHTML = pageItems.map(o => {
     const uploaded = o.upload_date ? new Date(o.upload_date).toLocaleDateString() : "—";
     const courierVal = resolveCourier(o);
+    const meta = parseOrderMeta(o);
     const vendorKey = resolveOrderVendor(o);
     const wtDisplay = storedWeightToKgStr(o.weight);
     const savedPhone = getLocalPhone(o.tracking_id);
@@ -3702,14 +3987,23 @@ function renderTable() {
         <td data-label="Tracking ID" data-full="1"><input class="edit-input" value="${sanitize(o.tracking_id)}"
              onchange="saveEdit(${o.id}, 'tracking_id', this.value)" style="width:145px;font-family:'JetBrains Mono',monospace;font-size:12.5px;"></td>
         <td data-label="Vendor">
-          <select class="edit-input" onchange="saveEdit(${o.id}, 'tracking_link', 'vendor:' + this.value)" style="width:128px;">
+          <select class="edit-input" onchange="updateOrderMeta(${o.id}, { vendor: this.value })" style="width:128px;">
             <option value="tirupati" ${vendorKey === "tirupati" ? "selected" : ""}>Tirupati Courier</option>
             <option value="girdhari" ${vendorKey === "girdhari" ? "selected" : ""}>Girdhari Courier</option>
             <option value="manish" ${vendorKey === "manish" ? "selected" : ""}>Manish Kalla</option>
           </select>
         </td>
         <td data-label="Courier"><input class="edit-input" list="courierOptions" value="${sanitize(courierVal)}"
-             onchange="saveEdit(${o.id}, 'Courier_Company', this.value.trim())" style="width:130px;"></td>
+             onchange="saveEdit(${o.id}, 'Courier_Company', this.value.trim())" style="width:125px;"></td>
+        <td data-label="Type / COD ₹" style="white-space:nowrap;">
+          <div style="display:flex;align-items:center;gap:5px;">
+            <label style="display:inline-flex;align-items:center;gap:3px;cursor:pointer;font-size:11.5px;margin:0;text-transform:none;letter-spacing:0;color:var(--ink);">
+              <input type="checkbox" ${meta.isCod ? "checked" : ""} onchange="updateOrderMeta(${o.id}, { isCod: this.checked })" style="width:auto;margin:0;accent-color:#b45309;">
+              ${meta.isCod ? '<span class="cod-badge">COD</span>' : '<span style="color:var(--ink-muted);">Prepaid</span>'}
+            </label>
+            ${meta.isCod ? `<input class="edit-input" type="number" min="0" step="1" value="${meta.codAmount || ""}" placeholder="₹" onchange="updateOrderMeta(${o.id}, { isCod: true, codAmount: this.value })" style="width:70px;padding:4px 6px;font-size:12px;">` : ""}
+          </div>
+        </td>
         <td data-label="Pincode"><input class="edit-input" value="${sanitize(o.pincode)}"
              onchange="saveEdit(${o.id}, 'pincode', this.value)" style="width:74px;"></td>
         <td data-label="Dispatch Date"><input class="edit-input" value="${sanitize(o.dispatch_date)}"
@@ -3722,7 +4016,7 @@ function renderTable() {
   }).join("");
 }
 
-/* ---------- 3-VENDOR CLICK WORKFLOW & MONTHLY BILLING ENGINE ---------- */
+/* ---------- 3-VENDOR CLICK WORKFLOW, COD META & MONTHLY BILLING ENGINE ---------- */
 
 const VENDOR_LABELS = {
   tirupati: "Tirupati Courier",
@@ -3731,58 +4025,72 @@ const VENDOR_LABELS = {
 };
 
 const BILL_ZONE_LABELS = {
+  local: "Local (Surat)",
   gujarat: "Gujarat",
   mumbai: "Mumbai",
+  maharashtra: "Maharashtra (M-H)",
   rajasthan: "Rajasthan",
   assam: "Assam",
-  roi: "Rest of India"
+  roi: "Other States"
 };
 
 const DEFAULT_VENDOR_RATES_CFG = {
   effectiveFrom: "01.01.2027",
   graceGrams: 40,
-  slabMode: "half_kg_after_1kg",
+  slabMode: "per_kg",
   billingEmail: "rathiabhishektelicom@gmail.com",
   vendors: {
     tirupati: {
       label: "Tirupati Courier",
+      slabMode: "per_kg",
       rates: {
-        gujarat:   { r500: 40, r1000: 65, rAdd500: 30, rBulkKg: 55 },
-        mumbai:    { r500: 45, r1000: 75, rAdd500: 35, rBulkKg: 60 },
-        rajasthan: { r500: 55, r1000: 90, rAdd500: 45, rBulkKg: 75 },
-        assam:     { r500: 85, r1000: 140, rAdd500: 70, rBulkKg: 115 },
-        roi:       { r500: 65, r1000: 105, rAdd500: 50, rBulkKg: 85 }
+        local:       { r500: 20, r1000: 30, rAdd500: 15, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 },
+        gujarat:     { r500: 30, r1000: 40, rAdd500: 20, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 },
+        mumbai:      { r500: 30, r1000: 40, rAdd500: 20, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 },
+        maharashtra: { r500: 50, r1000: 60, rAdd500: 30, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 },
+        rajasthan:   { r500: 55, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 },
+        assam:       { r500: 0,  r1000: 0,  rAdd500: 0,  rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 },
+        roi:         { r500: 55, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 }
       }
     },
     girdhari: {
       label: "Girdhari Courier",
+      slabMode: "per_kg_capped",
       rates: {
-        gujarat:   { r500: 38, r1000: 60, rAdd500: 28, rBulkKg: 52 },
-        mumbai:    { r500: 42, r1000: 70, rAdd500: 32, rBulkKg: 58 },
-        rajasthan: { r500: 50, r1000: 85, rAdd500: 40, rBulkKg: 70 },
-        assam:     { r500: 80, r1000: 135, rAdd500: 65, rBulkKg: 110 },
-        roi:       { r500: 60, r1000: 100, rAdd500: 48, rBulkKg: 80 }
+        local:       { r500: 30, r1000: 30, rAdd500: 15, rUpTo5kg: 0,   r5to10: 0,   rBulkKg: 30 },
+        gujarat:     { r500: 30, r1000: 30, rAdd500: 15, rUpTo5kg: 0,   r5to10: 0,   rBulkKg: 30 },
+        mumbai:      { r500: 40, r1000: 40, rAdd500: 20, rUpTo5kg: 0,   r5to10: 0,   rBulkKg: 40 },
+        maharashtra: { r500: 50, r1000: 65, rAdd500: 35, rUpTo5kg: 250, r5to10: 350, rBulkKg: 30 },
+        rajasthan:   { r500: 50, r1000: 65, rAdd500: 35, rUpTo5kg: 250, r5to10: 350, rBulkKg: 30 },
+        assam:       { r500: 50, r1000: 65, rAdd500: 35, rUpTo5kg: 250, r5to10: 350, rBulkKg: 30 },
+        roi:         { r500: 50, r1000: 65, rAdd500: 35, rUpTo5kg: 250, r5to10: 350, rBulkKg: 30 }
       }
     },
     manish: {
       label: "Manish Kalla Courier",
+      slabMode: "per_kg",
       rates: {
-        gujarat:   { r500: 45, r1000: 75, rAdd500: 35, rBulkKg: 62 },
-        mumbai:    { r500: 50, r1000: 85, rAdd500: 40, rBulkKg: 68 },
-        rajasthan: { r500: 35, r1000: 55, rAdd500: 25, rBulkKg: 48 },
-        assam:     { r500: 90, r1000: 150, rAdd500: 75, rBulkKg: 120 },
-        roi:       { r500: 65, r1000: 110, rAdd500: 52, rBulkKg: 88 }
+        local:       { r500: 70, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 70 },
+        gujarat:     { r500: 70, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 70 },
+        mumbai:      { r500: 70, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 70 },
+        maharashtra: { r500: 70, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 70 },
+        rajasthan:   { r500: 50, r1000: 50, rAdd500: 25, rUpTo5kg: 0, r5to10: 0, rBulkKg: 50 },
+        assam:       { r500: 70, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 70 },
+        roi:         { r500: 70, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 70 }
       }
     }
   }
 };
 
-const VENDOR_RATES_STORAGE = "apsara_vendor_rates_v1";
+const VENDOR_RATES_STORAGE = "apsara_vendor_rates_v2";
 const UPLOAD_VENDOR_STORAGE = "apsara_active_upload_vendor";
+const PAYMENT_MODE_STORAGE = "apsara_active_payment_mode";
 let vendorRatesCfg = loadVendorRatesConfig();
 let activeUploadVendor = localStorage.getItem(UPLOAD_VENDOR_STORAGE) || "tirupati";
 if (!VENDOR_LABELS[activeUploadVendor]) activeUploadVendor = "tirupati";
+let activePaymentMode = localStorage.getItem(PAYMENT_MODE_STORAGE) === "cod" ? "cod" : "prepaid";
 let activeBillVendorFilter = "ALL";
+let activeCodVendorFilter = "ALL";
 let rateEditorVendor = "tirupati";
 let rateDraftCfg = null;
 
@@ -3790,18 +4098,32 @@ function cloneObj(o) {
   return JSON.parse(JSON.stringify(o));
 }
 
+function normalizeVendorRatesConfig(cfg) {
+  const base = cloneObj(DEFAULT_VENDOR_RATES_CFG);
+  if (!cfg || !cfg.vendors) return base;
+  base.effectiveFrom = cfg.effectiveFrom || base.effectiveFrom;
+  base.graceGrams = Number(cfg.graceGrams ?? base.graceGrams);
+  base.slabMode = cfg.slabMode || base.slabMode;
+  base.billingEmail = (!cfg.billingEmail || cfg.billingEmail === "jayantrathi020@gmail.com")
+    ? "rathiabhishektelicom@gmail.com"
+    : cfg.billingEmail;
+  Object.keys(base.vendors).forEach(vk => {
+    const incoming = cfg.vendors[vk];
+    if (!incoming) return;
+    if (incoming.slabMode) base.vendors[vk].slabMode = incoming.slabMode;
+    Object.keys(base.vendors[vk].rates).forEach(z => {
+      if (incoming.rates && incoming.rates[z]) {
+        base.vendors[vk].rates[z] = { ...base.vendors[vk].rates[z], ...incoming.rates[z] };
+      }
+    });
+  });
+  return base;
+}
+
 function loadVendorRatesConfig() {
   try {
     const saved = localStorage.getItem(VENDOR_RATES_STORAGE);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed && parsed.vendors) {
-        if (!parsed.billingEmail || parsed.billingEmail === "jayantrathi020@gmail.com") {
-          parsed.billingEmail = "rathiabhishektelicom@gmail.com";
-        }
-        return parsed;
-      }
-    }
+    if (saved) return normalizeVendorRatesConfig(JSON.parse(saved));
   } catch (_) {}
   return cloneObj(DEFAULT_VENDOR_RATES_CFG);
 }
@@ -3810,12 +4132,59 @@ fetch("vendor-rates.json")
   .then(r => (r.ok ? r.json() : null))
   .then(remote => {
     if (remote && remote.vendors && !localStorage.getItem(VENDOR_RATES_STORAGE)) {
-      vendorRatesCfg = remote;
+      vendorRatesCfg = normalizeVendorRatesConfig(remote);
       populateBillMonths();
       renderBillingPanel();
+      renderCodPage();
     }
   })
   .catch(() => {});
+
+function parseOrderMeta(order) {
+  const link = String(order && order.tracking_link ? order.tracking_link : "").trim();
+  const out = { vendor: "", isCod: false, codAmount: 0, remitted: false };
+  for (const part of link.split("|")) {
+    const idx = part.indexOf(":");
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim().toLowerCase();
+    const v = part.slice(idx + 1).trim();
+    if (k === "vendor" && VENDOR_LABELS[v]) out.vendor = v;
+    if (k === "cod") {
+      out.isCod = true;
+      out.codAmount = Math.max(0, Number(v) || 0);
+    }
+    if (k === "remit" && (v === "1" || v === "true")) out.remitted = true;
+  }
+  return out;
+}
+
+function encodeOrderMeta({ vendor, isCod, codAmount, remitted }) {
+  const parts = [`vendor:${VENDOR_LABELS[vendor] ? vendor : "tirupati"}`];
+  const amt = Math.max(0, Math.round(Number(codAmount) || 0));
+  if (isCod || amt > 0) parts.push(`cod:${amt}`);
+  if ((isCod || amt > 0) && remitted) parts.push("remit:1");
+  return parts.join("|");
+}
+
+async function updateOrderMeta(id, patch) {
+  const item = allOrders.find(o => o.id === id);
+  if (!item) return;
+  const cur = parseOrderMeta(item);
+  const next = {
+    vendor: patch.vendor !== undefined ? patch.vendor : (cur.vendor || resolveOrderVendor(item)),
+    isCod: patch.isCod !== undefined ? Boolean(patch.isCod) : cur.isCod,
+    codAmount: patch.codAmount !== undefined ? Math.max(0, Math.round(Number(patch.codAmount) || 0)) : cur.codAmount,
+    remitted: patch.remitted !== undefined ? Boolean(patch.remitted) : cur.remitted
+  };
+  if (!next.isCod) {
+    next.codAmount = 0;
+    next.remitted = false;
+  }
+  const encoded = encodeOrderMeta(next);
+  await saveEdit(id, "tracking_link", encoded);
+  renderTable();
+  renderCodPage();
+}
 
 function setActiveUploadVendor(v) {
   if (!VENDOR_LABELS[v]) return;
@@ -3836,9 +4205,27 @@ function setActiveUploadVendor(v) {
   if (b4) b4.textContent = "Vendor: " + (v === "manish" ? "Manish Kalla" : label.replace(" Courier", ""));
 }
 
-setActiveUploadVendor(activeUploadVendor);
+function setActivePaymentMode(mode) {
+  activePaymentMode = mode === "cod" ? "cod" : "prepaid";
+  localStorage.setItem(PAYMENT_MODE_STORAGE, activePaymentMode);
+  const pBtn = document.getElementById("payMode_prepaid");
+  const cBtn = document.getElementById("payMode_cod");
+  if (pBtn) pBtn.classList.toggle("active-prepaid", activePaymentMode === "prepaid");
+  if (cBtn) cBtn.classList.toggle("active-cod", activePaymentMode === "cod");
+  const hint = document.getElementById("payModeHint");
+  if (hint) {
+    hint.textContent = activePaymentMode === "cod"
+      ? "COD active: photo/manual upload pe COD ₹ puchega aur COD Bill me jayega"
+      : "Prepaid active: normal vendor bill";
+  }
+  const codRow = document.getElementById("manualCodRow");
+  if (codRow) codRow.style.display = activePaymentMode === "cod" ? "block" : "none";
+}
 
-const ADMIN_PAGES = ["upload", "orders", "dashboard"];
+setActiveUploadVendor(activeUploadVendor);
+setActivePaymentMode(activePaymentMode);
+
+const ADMIN_PAGES = ["upload", "orders", "dashboard", "cod"];
 let currentAdminPage = "upload";
 
 function switchAdminPage(page, updateHash = true) {
@@ -3854,6 +4241,9 @@ function switchAdminPage(page, updateHash = true) {
   if (target === "dashboard") {
     populateBillMonths();
     renderBillingPanel();
+  } else if (target === "cod") {
+    populateBillMonths();
+    renderCodPage();
   } else if (target === "orders") {
     renderTable();
   }
@@ -3879,11 +4269,8 @@ window.addEventListener("hashchange", () => {
 initAdminPageFromHash();
 
 function resolveOrderVendor(order) {
-  const link = String(order && order.tracking_link ? order.tracking_link : "").trim().toLowerCase();
-  if (link.startsWith("vendor:")) {
-    const key = link.slice(7);
-    if (VENDOR_LABELS[key]) return key;
-  }
+  const meta = parseOrderMeta(order);
+  if (meta.vendor) return meta.vendor;
   const c = String(order && order.Courier_Company ? order.Courier_Company : "").toLowerCase();
   if (c.includes("girdhari")) return "girdhari";
   if (c.includes("manish")) return "manish";
@@ -3892,8 +4279,10 @@ function resolveOrderVendor(order) {
 
 function detectBillingZone(pincode) {
   const p = String(pincode || "").trim();
-  if (/^(400|401)/.test(p)) return "mumbai";
+  if (/^39[45]/.test(p)) return "local";
   if (/^(36|37|38|39)/.test(p)) return "gujarat";
+  if (/^(400|401)/.test(p)) return "mumbai";
+  if (/^(40[2-9]|4[1-4])/.test(p)) return "maharashtra";
   if (/^(30|31|32|33|34)/.test(p)) return "rajasthan";
   if (/^78[0-8]/.test(p)) return "assam";
   return "roi";
@@ -3912,41 +4301,88 @@ function parseDMYDate(str) {
 
 function computeParcelBill(grams, rate, grace, slabMode) {
   if (!grams || grams <= 0) {
-    return { billedGrams: 0, slabLabel: "Weight missing", graceApplied: false, amount: 0 };
+    return { billedGrams: 0, slabLabel: "Weight missing", graceApplied: false, amount: 0, flagged: false };
   }
-  if (grams > 5000 + grace) {
-    const eff = Math.max(1000, grams - grace);
-    const kg = Math.ceil(eff / 1000);
-    return {
-      billedGrams: kg * 1000,
-      slabLabel: `${kg} kg (>5kg bulk)`,
-      graceApplied: grams % 1000 > 0 && grams % 1000 <= grace,
-      amount: kg * (Number(rate.rBulkKg) || 0)
-    };
-  }
-  if (grams <= 500 + grace) {
-    return { billedGrams: 500, slabLabel: "500g", graceApplied: grams > 500, amount: Number(rate.r500) || 0 };
-  }
-  if (grams <= 1000 + grace) {
-    return { billedGrams: 1000, slabLabel: "1kg", graceApplied: grams > 1000, amount: Number(rate.r1000) || 0 };
-  }
-  if (slabMode === "per_kg") {
+  const r500 = Number(rate.r500) || 0;
+  const r1000 = Number(rate.r1000) || 0;
+  const rAdd500 = Number(rate.rAdd500) || 0;
+  const rUpTo5kg = Number(rate.rUpTo5kg) || 0;
+  const r5to10 = Number(rate.r5to10) || 0;
+  const rBulkKg = Number(rate.rBulkKg) || 0;
+
+  if (grams > 10000 + grace) {
+    if (rBulkKg <= 0) {
+      return { billedGrams: grams, slabLabel: "— (>10kg N/A)", graceApplied: false, amount: 0, flagged: true };
+    }
     const kg = Math.ceil(Math.max(1000, grams - grace) / 1000);
     return {
       billedGrams: kg * 1000,
-      slabLabel: `${kg} kg`,
+      slabLabel: `${kg} kg (10kg+ @₹${rBulkKg}/kg)`,
       graceApplied: grams % 1000 > 0 && grams % 1000 <= grace,
-      amount: kg * (Number(rate.r1000) || 0)
+      amount: kg * rBulkKg,
+      flagged: false
     };
+  }
+  if (grams > 5000 + grace) {
+    if (r5to10 > 0) {
+      return { billedGrams: 10000, slabLabel: "5–10kg flat", graceApplied: false, amount: r5to10, flagged: false };
+    }
+    if (rBulkKg <= 0) {
+      return { billedGrams: grams, slabLabel: "— (>5kg Check)", graceApplied: false, amount: 0, flagged: true };
+    }
+    const kg = Math.ceil(Math.max(1000, grams - grace) / 1000);
+    return {
+      billedGrams: kg * 1000,
+      slabLabel: `${kg} kg (>5kg)`,
+      graceApplied: grams % 1000 > 0 && grams % 1000 <= grace,
+      amount: kg * rBulkKg,
+      flagged: false
+    };
+  }
+  if (grams <= 500 + grace) {
+    if (r500 <= 0) {
+      return { billedGrams: 500, slabLabel: "— (Check)", graceApplied: false, amount: 0, flagged: true };
+    }
+    return { billedGrams: 500, slabLabel: "500g", graceApplied: grams > 500, amount: r500, flagged: false };
+  }
+  if (grams <= 1000 + grace) {
+    if (r1000 <= 0) {
+      return { billedGrams: 1000, slabLabel: "— (Check)", graceApplied: false, amount: 0, flagged: true };
+    }
+    return { billedGrams: 1000, slabLabel: "1kg", graceApplied: grams > 1000, amount: r1000, flagged: false };
+  }
+  if (slabMode === "flat_5kg" && rUpTo5kg > 0) {
+    return { billedGrams: 5000, slabLabel: "1–5kg flat", graceApplied: false, amount: rUpTo5kg, flagged: false };
+  }
+  if (slabMode === "per_kg_capped" || slabMode === "per_kg") {
+    if (r1000 <= 0) {
+      return { billedGrams: grams, slabLabel: "— (Check)", graceApplied: false, amount: 0, flagged: true };
+    }
+    const kg = Math.ceil(Math.max(1000, grams - grace) / 1000);
+    const raw = kg * r1000;
+    const capped = slabMode === "per_kg_capped" && rUpTo5kg > 0 && raw > rUpTo5kg;
+    return {
+      billedGrams: kg * 1000,
+      slabLabel: capped ? `${kg} kg (5kg cap ₹${rUpTo5kg})` : `${kg} kg`,
+      graceApplied: grams % 1000 > 0 && grams % 1000 <= grace,
+      amount: capped ? rUpTo5kg : raw,
+      flagged: false
+    };
+  }
+  if (r1000 <= 0) {
+    return { billedGrams: grams, slabLabel: "— (Check)", graceApplied: false, amount: 0, flagged: true };
   }
   const extraGrams = Math.max(0, grams - 1000 - grace);
   const steps = Math.ceil(extraGrams / 500);
   const billed = 1000 + steps * 500;
+  const raw = r1000 + steps * rAdd500;
+  const capped = rUpTo5kg > 0 && raw > rUpTo5kg;
   return {
     billedGrams: billed,
     slabLabel: `${(billed / 1000).toFixed(billed % 1000 === 0 ? 0 : 1)} kg`,
     graceApplied: grams % 500 > 0 && grams % 500 <= grace,
-    amount: (Number(rate.r1000) || 0) + steps * (Number(rate.rAdd500) || 0)
+    amount: capped ? rUpTo5kg : raw,
+    flagged: false
   };
 }
 
@@ -3962,8 +4398,6 @@ function getMonthRangeLabel(ym) {
 }
 
 function populateBillMonths() {
-  const sel = document.getElementById("billMonthSelect");
-  if (!sel) return;
   const eff = parseDMYDate(vendorRatesCfg.effectiveFrom || "01.01.2027");
   const months = new Set();
   const now = new Date();
@@ -3979,11 +4413,17 @@ function populateBillMonths() {
   });
 
   const sorted = Array.from(months).sort().reverse();
-  const prev = sel.value;
-  sel.innerHTML = sorted.map(ym => `<option value="${ym}">${getMonthRangeLabel(ym).optionText}</option>`).join("");
-  if (prev && sorted.includes(prev)) sel.value = prev;
-  else if (sorted.includes(curYm)) sel.value = curYm;
-  else if (sorted.length) sel.value = sorted[0];
+  const optionsHtml = sorted.map(ym => `<option value="${ym}">${getMonthRangeLabel(ym).optionText}</option>`).join("");
+
+  ["billMonthSelect", "codMonthSelect"].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = optionsHtml;
+    if (prev && sorted.includes(prev)) sel.value = prev;
+    else if (sorted.includes(curYm)) sel.value = curYm;
+    else if (sorted.length) sel.value = sorted[0];
+  });
 }
 
 function setBillVendorFilter(v, btn) {
@@ -3993,12 +4433,12 @@ function setBillVendorFilter(v, btn) {
   renderBillingPanel();
 }
 
-function computeMonthlyBillRows(vendorScope = activeBillVendorFilter) {
+function computeMonthlyBillRows(vendorScope = activeBillVendorFilter, monthOverride = "") {
   const sel = document.getElementById("billMonthSelect");
-  const ym = sel && sel.value ? sel.value : "2027-01";
+  const ym = monthOverride || (sel && sel.value) || "2027-01";
   const eff = parseDMYDate(vendorRatesCfg.effectiveFrom || "01.01.2027");
   const grace = Number(vendorRatesCfg.graceGrams ?? 40);
-  const slabMode = vendorRatesCfg.slabMode || "half_kg_after_1kg";
+  const defaultSlabMode = vendorRatesCfg.slabMode || "per_kg";
 
   const out = [];
   allOrders.forEach(o => {
@@ -4010,9 +4450,10 @@ function computeMonthlyBillRows(vendorScope = activeBillVendorFilter) {
     if (vendorScope !== "ALL" && vKey !== vendorScope) return;
     const zone = detectBillingZone(o.pincode);
     const vCfg = vendorRatesCfg.vendors[vKey] || vendorRatesCfg.vendors.tirupati;
-    const rate = (vCfg && vCfg.rates && vCfg.rates[zone]) || { r500: 50, r1000: 80, rAdd500: 40, rBulkKg: 70 };
+    const rate = (vCfg && vCfg.rates && vCfg.rates[zone]) || (vCfg && vCfg.rates && vCfg.rates.roi) || { r500: 55, r1000: 70, rAdd500: 35, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 };
     const grams = storedWeightToGrams(o.weight);
-    const calc = computeParcelBill(grams, rate, grace, slabMode);
+    const calc = computeParcelBill(grams, rate, grace, (vCfg && vCfg.slabMode) || defaultSlabMode);
+    const meta = parseOrderMeta(o);
     out.push({
       id: o.id,
       date: o.dispatch_date,
@@ -4024,6 +4465,9 @@ function computeMonthlyBillRows(vendorScope = activeBillVendorFilter) {
       zoneLabel: BILL_ZONE_LABELS[zone],
       pincode: o.pincode || "—",
       grams,
+      isCod: meta.isCod,
+      codAmount: meta.codAmount,
+      remitted: meta.remitted,
       ...calc
     });
   });
@@ -4048,22 +4492,26 @@ function renderBillingPanel() {
   const totalAmt = rows.reduce((s, r) => s + r.amount, 0);
   const graceCnt = rows.filter(r => r.graceApplied).length;
   const missingWt = rows.filter(r => r.grams <= 0).length;
+  const flaggedCnt = rows.filter(r => r.flagged).length;
 
   document.getElementById("billKpiParcels").textContent = rows.length;
-  document.getElementById("billKpiMissingWt").textContent = missingWt ? `${missingWt} missing weight` : "All weights ready ✓";
+  document.getElementById("billKpiMissingWt").textContent = flaggedCnt
+    ? `${flaggedCnt} / — flagged (check)${missingWt ? ` • ${missingWt} missing wt` : ""}`
+    : (missingWt ? `${missingWt} missing weight` : "All weights ready ✓");
   document.getElementById("billKpiWeight").textContent = `${(totalActual / 1000).toFixed(2)} / ${(totalBilled / 1000).toFixed(1)} kg`;
   document.getElementById("billKpiGrace").textContent = `${graceCnt} parcels got ${vendorRatesCfg.graceGrams ?? 40}g grace`;
   document.getElementById("billKpiAmount").textContent = `₹${totalAmt.toLocaleString("en-IN")}`;
   document.getElementById("billKpiVendorScope").textContent = activeBillVendorFilter === "ALL" ? "All 3 Vendors" : VENDOR_LABELS[activeBillVendorFilter];
 
   const zoneMap = new Map();
-  Object.keys(BILL_ZONE_LABELS).forEach(z => zoneMap.set(z, { count: 0, actual: 0, billed: 0, amount: 0 }));
+  Object.keys(BILL_ZONE_LABELS).forEach(z => zoneMap.set(z, { count: 0, actual: 0, billed: 0, amount: 0, flagged: 0 }));
   rows.forEach(r => {
     const z = zoneMap.get(r.zone);
     z.count++;
     z.actual += r.grams;
     z.billed += r.billedGrams;
     z.amount += r.amount;
+    if (r.flagged) z.flagged++;
   });
   document.getElementById("billZoneSummaryBody").innerHTML = Array.from(zoneMap.entries()).map(([zk, st]) => `
     <tr>
@@ -4071,19 +4519,20 @@ function renderBillingPanel() {
       <td>${st.count}</td>
       <td>${(st.actual / 1000).toFixed(2)} kg</td>
       <td>${(st.billed / 1000).toFixed(1)} kg</td>
-      <td style="font-weight:700;color:var(--plum-deep);">₹${st.amount.toLocaleString("en-IN")}</td>
+      <td style="font-weight:700;color:${st.flagged && st.amount === 0 ? "#b91c1c" : "var(--plum-deep)"};">${st.flagged && st.amount === 0 ? "—" : `₹${st.amount.toLocaleString("en-IN")}`}${st.flagged && st.amount > 0 ? ` <span style="font-size:11px;color:#b91c1c;">(${st.flagged} slash)</span>` : ""}</td>
     </tr>`).join("");
 
   document.getElementById("billVendorSummaryBody").innerHTML = ["tirupati", "girdhari", "manish"].map(vk => {
     const vr = allMonthRows.filter(r => r.vendorKey === vk);
     const bKg = (vr.reduce((s, r) => s + r.billedGrams, 0) / 1000).toFixed(1);
     const amt = vr.reduce((s, r) => s + r.amount, 0);
+    const fl = vr.filter(r => r.flagged).length;
     return `
       <tr>
         <td style="font-weight:600;">${VENDOR_LABELS[vk]}</td>
         <td>${vr.length}</td>
         <td>${bKg} kg</td>
-        <td style="font-weight:700;color:var(--plum-deep);">₹${amt.toLocaleString("en-IN")}</td>
+        <td style="font-weight:700;color:var(--plum-deep);">₹${amt.toLocaleString("en-IN")}${fl ? ` <span style="font-size:11px;color:#b91c1c;">(${fl} slash)</span>` : ""}</td>
       </tr>`;
   }).join("");
 
@@ -4100,10 +4549,10 @@ function renderBillingOrdersOnly() {
     return;
   }
   tbody.innerHTML = rows.map(r => `
-    <tr>
+    <tr style="${r.flagged ? "background:#fff1f2;" : ""}">
       <td style="white-space:nowrap;">${sanitize(r.date)}</td>
       <td style="font-family:'JetBrains Mono',monospace;font-size:12px;">${sanitize(r.awb)}</td>
-      <td>${sanitize(r.customer)}</td>
+      <td>${sanitize(r.customer)}${r.isCod ? ` <span class="cod-badge">COD ₹${r.codAmount}</span>` : ""}</td>
       <td style="white-space:nowrap;">${sanitize(r.vendorLabel)}</td>
       <td style="white-space:nowrap;">${sanitize(r.zoneLabel)} (${sanitize(r.pincode)})</td>
       <td>
@@ -4111,18 +4560,220 @@ function renderBillingOrdersOnly() {
                placeholder="kg" onchange="saveEdit(${r.id}, 'weight', this.value)" style="width:68px;padding:4px 6px;font-size:12px;">
       </td>
       <td style="white-space:nowrap;">
-        <span class="badge-ready" style="background:var(--surface-soft);color:var(--ink);">${sanitize(r.slabLabel)}</span>
+        <span class="badge-ready" style="${r.flagged ? "background:#fee2e2;color:#b91c1c;" : "background:var(--surface-soft);color:var(--ink);"}">${sanitize(r.slabLabel)}</span>
         ${r.graceApplied ? `<span style="font-size:11px;color:var(--green);font-weight:700;"> ✓ grace</span>` : ""}
       </td>
-      <td style="font-weight:700;color:var(--plum-deep);white-space:nowrap;">₹${r.amount.toLocaleString("en-IN")}</td>
+      <td style="font-weight:700;color:${r.flagged ? "#b91c1c" : "var(--plum-deep)"};white-space:nowrap;">${r.flagged ? "—" : `₹${r.amount.toLocaleString("en-IN")}`}</td>
     </tr>`).join("");
+}
+
+/* ---------- IN-APP SHARE / DOWNLOAD & PRINT HELPERS ---------- */
+
+async function shareOrDownloadBlob(blob, filename) {
+  try {
+    if (navigator.share && navigator.canShare) {
+      const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        return true;
+      }
+    }
+  } catch (err) {
+    if (err && err.name === "AbortError") return true;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 1500);
+  return true;
+}
+
+function printHtmlBill(innerHtml) {
+  const area = document.getElementById("printBillArea");
+  if (area) {
+    area.innerHTML = innerHtml;
+    setTimeout(() => window.print(), 60);
+    return;
+  }
+  window.print();
+}
+
+/* ---------- COD SYSTEM & SEPARATE BILL ---------- */
+
+function setCodVendorFilter(v, btn) {
+  activeCodVendorFilter = v;
+  document.querySelectorAll("#codVendorTabs .filter-pill").forEach(p => p.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderCodPage();
+}
+
+function computeMonthlyCodRows(vendorScope = activeCodVendorFilter) {
+  const sel = document.getElementById("codMonthSelect");
+  const ym = (sel && sel.value) || document.getElementById("billMonthSelect")?.value || "2027-01";
+  return computeMonthlyBillRows(vendorScope, ym).filter(r => r.isCod);
+}
+
+function renderCodPage() {
+  if (!document.getElementById("codBillingCard")) return;
+  const rows = computeMonthlyCodRows(activeCodVendorFilter);
+  const allCodMonth = computeMonthlyCodRows("ALL");
+  const ym = document.getElementById("codMonthSelect")?.value || "2027-01";
+
+  const desc = document.getElementById("codPeriodDesc");
+  if (desc) desc.textContent = `COD Bill Cycle: ${getMonthRangeLabel(ym).cycleText} • Parcel COD amount minus courier charge`;
+
+  const totalCodVal = rows.reduce((s, r) => s + r.codAmount, 0);
+  const totalFreight = rows.reduce((s, r) => s + r.amount, 0);
+  const netRecv = totalCodVal - totalFreight;
+  const settledCnt = rows.filter(r => r.remitted).length;
+
+  document.getElementById("codKpiParcels").textContent = rows.length;
+  document.getElementById("codKpiSettled").textContent = `${settledCnt} settled / ${rows.length - settledCnt} pending`;
+  document.getElementById("codKpiValue").textContent = `₹${totalCodVal.toLocaleString("en-IN")}`;
+  document.getElementById("codKpiFreight").textContent = `₹${totalFreight.toLocaleString("en-IN")}`;
+  document.getElementById("codKpiNet").textContent = `₹${netRecv.toLocaleString("en-IN")}`;
+
+  const zBody = document.getElementById("codZoneSummaryBody");
+  if (zBody) {
+    zBody.innerHTML = Object.keys(BILL_ZONE_LABELS).map(z => {
+      const zr = rows.filter(r => r.zone === z);
+      return `
+        <tr>
+          <td style="font-weight:600;">${BILL_ZONE_LABELS[z]}</td>
+          <td>${zr.length}</td>
+          <td style="font-weight:700;color:#92400e;">₹${zr.reduce((s, r) => s + r.codAmount, 0).toLocaleString("en-IN")}</td>
+          <td style="font-weight:600;color:var(--plum-deep);">₹${zr.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}</td>
+        </tr>`;
+    }).join("");
+  }
+
+  const vBody = document.getElementById("codVendorSummaryBody");
+  if (vBody) {
+    vBody.innerHTML = ["tirupati", "girdhari", "manish"].map(vk => {
+      const vr = allCodMonth.filter(r => r.vendorKey === vk);
+      return `
+        <tr>
+          <td style="font-weight:600;">${VENDOR_LABELS[vk]}</td>
+          <td>${vr.length}</td>
+          <td style="font-weight:700;color:#92400e;">₹${vr.reduce((s, r) => s + r.codAmount, 0).toLocaleString("en-IN")}</td>
+          <td style="font-weight:600;color:var(--plum-deep);">₹${vr.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}</td>
+        </tr>`;
+    }).join("");
+  }
+
+  const tbody = document.getElementById("codOrdersBody");
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:18px;color:var(--ink-muted);">Selected month (${ym}) mein abhi koi COD order nahi hai. Upar "💵 COD Parcel" mode chalu karke upload karein ya All Orders mein COD tick karein.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td style="white-space:nowrap;">${sanitize(r.date)}</td>
+      <td style="font-family:'JetBrains Mono',monospace;font-size:12px;">${sanitize(r.awb)}</td>
+      <td>${sanitize(r.customer)}</td>
+      <td style="white-space:nowrap;">${sanitize(r.vendorLabel)}</td>
+      <td style="white-space:nowrap;">${sanitize(r.zoneLabel)} (${sanitize(r.pincode)})</td>
+      <td>${r.grams > 0 ? (r.grams / 1000).toFixed(2) + " kg" : "—"}</td>
+      <td style="font-weight:600;color:${r.flagged ? "#b91c1c" : "var(--plum-deep)"};">${r.flagged ? "—" : `₹${r.amount.toLocaleString("en-IN")}`}</td>
+      <td>
+        <input class="edit-input" type="number" min="0" step="1" value="${r.codAmount || ""}" placeholder="₹"
+               onchange="updateOrderMeta(${r.id}, { isCod: true, codAmount: this.value })" style="width:82px;padding:4px 6px;font-size:12px;font-weight:700;color:#92400e;">
+      </td>
+      <td style="text-align:center;">
+        <input type="checkbox" ${r.remitted ? "checked" : ""} onchange="updateOrderMeta(${r.id}, { remitted: this.checked })" style="width:auto;accent-color:var(--green);" title="COD amount received/settled">
+      </td>
+    </tr>`).join("");
+}
+
+function buildCodBillPlainText() {
+  const ym = document.getElementById("codMonthSelect")?.value || "2027-01";
+  const rows = computeMonthlyCodRows(activeCodVendorFilter);
+  const totalCod = rows.reduce((s, r) => s + r.codAmount, 0);
+  const totalFreight = rows.reduce((s, r) => s + r.amount, 0);
+  const lines = [
+    `APSARA FAB — COD BILL (${ym})`,
+    `Vendor Scope: ${activeCodVendorFilter === "ALL" ? "All 3 Vendors" : VENDOR_LABELS[activeCodVendorFilter]}`,
+    `COD Parcels: ${rows.length} | Total COD Value: ₹${totalCod.toLocaleString("en-IN")} | Courier Bill: ₹${totalFreight.toLocaleString("en-IN")} | Net Receivable: ₹${(totalCod - totalFreight).toLocaleString("en-IN")}`,
+    ""
+  ];
+  rows.forEach((r, i) => {
+    lines.push(`${i + 1}. ${r.date} | ${r.awb} | ${r.customer} | ${r.vendorLabel} | COD ₹${r.codAmount} | Courier ${r.flagged ? "—" : "₹" + r.amount} | ${r.remitted ? "Settled" : "Pending"}`);
+  });
+  return lines.join("\n");
+}
+
+function emailCodBill() {
+  const to = vendorRatesCfg.billingEmail || "rathiabhishektelicom@gmail.com";
+  const ym = document.getElementById("codMonthSelect")?.value || "";
+  const subject = `Apsara Fab COD Bill (${ym})`;
+  window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildCodBillPlainText())}`;
+}
+
+async function exportCodBillExcel() {
+  const rows = computeMonthlyCodRows(activeCodVendorFilter);
+  if (!rows.length) {
+    showStatus("Selected month mein koi COD order nahi hai.", true);
+    return;
+  }
+  const XLSXLib = await ensureXlsx();
+  if (!XLSXLib) {
+    showStatus("Excel export library could not load.", true);
+    return;
+  }
+  const wb = XLSXLib.utils.book_new();
+  const sheetRows = rows.map((r, i) => ({
+    "No": i + 1,
+    "Date": r.date,
+    "AWB": r.awb,
+    "Customer Name": r.customer,
+    "Vendor": r.vendorLabel,
+    "Zone / City": r.zoneLabel,
+    "Pincode": r.pincode,
+    "Weight (kg)": Number((r.grams / 1000).toFixed(3)),
+    "Courier Charge (INR)": r.flagged ? 0 : r.amount,
+    "COD Amount (INR)": r.codAmount,
+    "Net Receivable (INR)": r.codAmount - (r.flagged ? 0 : r.amount),
+    "Settled": r.remitted ? "Yes" : "Pending"
+  }));
+  XLSXLib.utils.book_append_sheet(wb, XLSXLib.utils.json_to_sheet(sheetRows), "COD Bill");
+  const ym = document.getElementById("codMonthSelect")?.value || "cod-bill";
+  const buf = XLSXLib.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  await shareOrDownloadBlob(blob, `apsara-cod-bill-${ym}.xlsx`);
+  showStatus("COD Excel Bill downloaded ✓");
+}
+
+function printCodBill() {
+  const ym = document.getElementById("codMonthSelect")?.value || "";
+  const rows = computeMonthlyCodRows(activeCodVendorFilter);
+  if (!rows.length) {
+    showStatus("Print karne ke liye koi COD order nahi hai.", true);
+    return;
+  }
+  const totalCod = rows.reduce((s, r) => s + r.codAmount, 0);
+  const totalFreight = rows.reduce((s, r) => s + r.amount, 0);
+  const rowsHtml = rows.map((r, i) =>
+    `<tr><td>${i + 1}</td><td>${sanitize(r.date)}</td><td>${sanitize(r.awb)}</td><td>${sanitize(r.customer)}</td><td>${sanitize(r.vendorLabel)}</td><td>${sanitize(r.zoneLabel)} (${sanitize(r.pincode)})</td><td>${r.grams > 0 ? (r.grams / 1000).toFixed(2) + " kg" : "—"}</td><td>${r.flagged ? "—" : "₹" + r.amount}</td><td>₹${r.codAmount}</td><td>${r.remitted ? "Yes" : "Pending"}</td></tr>`
+  ).join("");
+  printHtmlBill(`
+    <h2 style="margin:0 0 6px;">Apsara Fab — COD Statement &amp; Bill (${ym})</h2>
+    <p style="margin:0 0 12px;font-size:13px;">Vendor: <strong>${activeCodVendorFilter === "ALL" ? "All 3 Vendors" : VENDOR_LABELS[activeCodVendorFilter]}</strong> | COD Parcels: <strong>${rows.length}</strong> | COD Total: <strong>₹${totalCod.toLocaleString("en-IN")}</strong> | Courier Bill: <strong>₹${totalFreight.toLocaleString("en-IN")}</strong> | Net Receivable: <strong>₹${(totalCod - totalFreight).toLocaleString("en-IN")}</strong></p>
+    <table><thead><tr><th>#</th><th>Date</th><th>AWB</th><th>Customer</th><th>Vendor</th><th>Zone (Pin)</th><th>Wt</th><th>Courier ₹</th><th>COD ₹</th><th>Settled</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+  `);
 }
 
 function openRateSettingsModal() {
   rateDraftCfg = cloneObj(vendorRatesCfg);
   document.getElementById("rateStartInput").value = rateDraftCfg.effectiveFrom || "01.01.2027";
   document.getElementById("rateGraceInput").value = rateDraftCfg.graceGrams ?? 40;
-  document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode || "half_kg_after_1kg";
+  document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode || "per_kg";
   document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail || "rathiabhishektelicom@gmail.com";
   rateEditorVendor = "tirupati";
   document.querySelectorAll("#rateEditorVendorTabs .filter-pill").forEach((b, i) => b.classList.toggle("active", i === 0));
@@ -4141,22 +4792,35 @@ function switchRateEditorVendor(vk, btn) {
   renderRateModalTable();
 }
 
+function updateVendorSlabMode(mode) {
+  if (!rateDraftCfg || !rateDraftCfg.vendors[rateEditorVendor]) return;
+  rateDraftCfg.vendors[rateEditorVendor].slabMode = mode;
+}
+
 function updateRateDraftCell(zone, key, val) {
   if (!rateDraftCfg) return;
+  if (!rateDraftCfg.vendors[rateEditorVendor].rates[zone]) {
+    rateDraftCfg.vendors[rateEditorVendor].rates[zone] = { r500: 0, r1000: 0, rAdd500: 0, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 };
+  }
   rateDraftCfg.vendors[rateEditorVendor].rates[zone][key] = Math.max(0, Number(val) || 0);
 }
 
 function renderRateModalTable() {
-  const rates = rateDraftCfg.vendors[rateEditorVendor].rates;
+  const vCfg = rateDraftCfg.vendors[rateEditorVendor];
+  const sel = document.getElementById("rateVendorSlabSelect");
+  if (sel) sel.value = (vCfg && vCfg.slabMode) || rateDraftCfg.slabMode || "per_kg";
+  const rates = vCfg.rates;
   document.getElementById("rateModalBody").innerHTML = Object.keys(BILL_ZONE_LABELS).map(z => {
-    const r = rates[z] || { r500: 0, r1000: 0, rAdd500: 0, rBulkKg: 0 };
+    const r = rates[z] || { r500: 0, r1000: 0, rAdd500: 0, rUpTo5kg: 0, r5to10: 0, rBulkKg: 0 };
     return `
       <tr>
-        <td style="font-weight:700;">${BILL_ZONE_LABELS[z]}</td>
-        <td><input type="number" class="edit-input" value="${r.r500}" oninput="updateRateDraftCell('${z}','r500',this.value)" style="width:76px;"></td>
-        <td><input type="number" class="edit-input" value="${r.r1000}" oninput="updateRateDraftCell('${z}','r1000',this.value)" style="width:76px;"></td>
-        <td><input type="number" class="edit-input" value="${r.rAdd500}" oninput="updateRateDraftCell('${z}','rAdd500',this.value)" style="width:82px;"></td>
-        <td><input type="number" class="edit-input" value="${r.rBulkKg}" oninput="updateRateDraftCell('${z}','rBulkKg',this.value)" style="width:82px;"></td>
+        <td style="font-weight:700;white-space:nowrap;">${BILL_ZONE_LABELS[z]}</td>
+        <td><input type="number" class="edit-input" value="${r.r500 || 0}" oninput="updateRateDraftCell('${z}','r500',this.value)" style="width:66px;"></td>
+        <td><input type="number" class="edit-input" value="${r.r1000 || 0}" oninput="updateRateDraftCell('${z}','r1000',this.value)" style="width:66px;"></td>
+        <td><input type="number" class="edit-input" value="${r.rAdd500 || 0}" oninput="updateRateDraftCell('${z}','rAdd500',this.value)" style="width:66px;"></td>
+        <td><input type="number" class="edit-input" value="${r.rUpTo5kg || 0}" oninput="updateRateDraftCell('${z}','rUpTo5kg',this.value)" style="width:70px;"></td>
+        <td><input type="number" class="edit-input" value="${r.r5to10 || 0}" oninput="updateRateDraftCell('${z}','r5to10',this.value)" style="width:70px;"></td>
+        <td><input type="number" class="edit-input" value="${r.rBulkKg || 0}" oninput="updateRateDraftCell('${z}','rBulkKg',this.value)" style="width:70px;"></td>
       </tr>`;
   }).join("");
 }
@@ -4165,27 +4829,25 @@ function collectDraftMeta() {
   if (!rateDraftCfg) return;
   rateDraftCfg.effectiveFrom = document.getElementById("rateStartInput").value.trim() || "01.01.2027";
   rateDraftCfg.graceGrams = Math.max(0, Number(document.getElementById("rateGraceInput").value) || 0);
-  rateDraftCfg.slabMode = document.getElementById("rateSlabModeSelect").value || "half_kg_after_1kg";
+  rateDraftCfg.slabMode = document.getElementById("rateSlabModeSelect").value || "per_kg";
   rateDraftCfg.billingEmail = document.getElementById("rateEmailInput").value.trim();
 }
 
 function saveRateSettings() {
   collectDraftMeta();
-  vendorRatesCfg = cloneObj(rateDraftCfg);
+  vendorRatesCfg = normalizeVendorRatesConfig(rateDraftCfg);
   localStorage.setItem(VENDOR_RATES_STORAGE, JSON.stringify(vendorRatesCfg));
   closeRateSettingsModal();
   populateBillMonths();
   renderBillingPanel();
+  renderCodPage();
   showStatus("Vendor rates saved & bills recalculated ✓");
 }
 
 function downloadVendorRatesJson() {
   collectDraftMeta();
   const blob = new Blob([JSON.stringify(rateDraftCfg, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "vendor-rates.json";
-  a.click();
+  shareOrDownloadBlob(blob, "vendor-rates.json");
 }
 
 async function importVendorRatesJson(event) {
@@ -4197,11 +4859,11 @@ async function importVendorRatesJson(event) {
     if (!parsed || !parsed.vendors || !parsed.vendors.tirupati) {
       throw new Error("Invalid vendor-rates.json file");
     }
-    rateDraftCfg = parsed;
-    document.getElementById("rateStartInput").value = rateDraftCfg.effectiveFrom || "01.01.2027";
-    document.getElementById("rateGraceInput").value = rateDraftCfg.graceGrams ?? 40;
-    document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode || "half_kg_after_1kg";
-    document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail || "rathiabhishektelicom@gmail.com";
+    rateDraftCfg = normalizeVendorRatesConfig(parsed);
+    document.getElementById("rateStartInput").value = rateDraftCfg.effectiveFrom;
+    document.getElementById("rateGraceInput").value = rateDraftCfg.graceGrams;
+    document.getElementById("rateSlabModeSelect").value = rateDraftCfg.slabMode;
+    document.getElementById("rateEmailInput").value = rateDraftCfg.billingEmail;
     renderRateModalTable();
     showStatus("Rates loaded — click Save Rates & Recalculate ✓");
   } catch (err) {
@@ -4235,7 +4897,8 @@ function buildBillPlainText() {
     Object.keys(BILL_ZONE_LABELS).forEach(z => {
       const zr = vr.filter(r => r.zone === z);
       if (zr.length) {
-        lines.push(`  - ${BILL_ZONE_LABELS[z]}: ${zr.length} parcels | ₹${zr.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}`);
+        const fl = zr.filter(r => r.flagged).length;
+        lines.push(`  - ${BILL_ZONE_LABELS[z]}: ${zr.length} parcels | ₹${zr.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}${fl ? ` (${fl} slash)` : ""}`);
       }
     });
     lines.push("");
@@ -4272,7 +4935,7 @@ async function exportVendorBillExcel() {
     "Pincode": r.pincode,
     "Actual Wt (kg)": Number((r.grams / 1000).toFixed(3)),
     "Billed Slab": r.slabLabel,
-    "Amount (INR)": r.amount
+    "Amount (INR)": r.flagged ? "—" : r.amount
   }));
   XLSXLib.utils.book_append_sheet(wb, XLSXLib.utils.json_to_sheet(orderSheet), "Orders Bill");
 
@@ -4294,41 +4957,41 @@ async function exportVendorBillExcel() {
   });
   XLSXLib.utils.book_append_sheet(wb, XLSXLib.utils.json_to_sheet(summaryRows), "City-Wise Summary");
   const ym = document.getElementById("billMonthSelect")?.value || "bill";
-  XLSXLib.writeFile(wb, `apsara-vendor-bill-${ym}.xlsx`);
+  const buf = XLSXLib.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  await shareOrDownloadBlob(blob, `apsara-vendor-bill-${ym}.xlsx`);
+  showStatus("Vendor Excel Bill downloaded ✓");
 }
 
 function printVendorBill() {
   const ym = document.getElementById("billMonthSelect")?.value || "";
   const rows = computeMonthlyBillRows(activeBillVendorFilter);
-  const totalAmt = rows.reduce((s, r) => s + r.amount, 0);
-  const win = window.open("", "_blank");
-  if (!win) {
-    showStatus("Allow popups to print PDF bill.", true);
+  if (!rows.length) {
+    showStatus("Print karne ke liye koi billed order nahi hai.", true);
     return;
   }
+  const totalAmt = rows.reduce((s, r) => s + r.amount, 0);
   const zoneRowsHtml = Object.keys(BILL_ZONE_LABELS).map(z => {
     const zr = rows.filter(r => r.zone === z);
     if (!zr.length) return "";
     return `<tr><td>${BILL_ZONE_LABELS[z]}</td><td>${zr.length}</td><td>${(zr.reduce((s, r) => s + r.grams, 0) / 1000).toFixed(2)} kg</td><td>₹${zr.reduce((s, r) => s + r.amount, 0).toLocaleString("en-IN")}</td></tr>`;
   }).join("");
   const orderRowsHtml = rows.map((r, i) =>
-    `<tr><td>${i + 1}</td><td>${sanitize(r.date)}</td><td>${sanitize(r.awb)}</td><td>${sanitize(r.customer)}</td><td>${sanitize(r.vendorLabel)}</td><td>${sanitize(r.zoneLabel)} (${sanitize(r.pincode)})</td><td>${(r.grams / 1000).toFixed(2)} kg</td><td>${sanitize(r.slabLabel)}</td><td>₹${r.amount}</td></tr>`
+    `<tr><td>${i + 1}</td><td>${sanitize(r.date)}</td><td>${sanitize(r.awb)}</td><td>${sanitize(r.customer)}</td><td>${sanitize(r.vendorLabel)}</td><td>${sanitize(r.zoneLabel)} (${sanitize(r.pincode)})</td><td>${(r.grams / 1000).toFixed(2)} kg</td><td>${sanitize(r.slabLabel)}</td><td>${r.flagged ? "—" : "₹" + r.amount}</td></tr>`
   ).join("");
-  win.document.write(`<!DOCTYPE html><html><head><title>Apsara Fab Bill ${ym}</title>
-    <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:12px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f5f2f4}</style>
-    </head><body>
-    <h2>Apsara Fab — Monthly Courier Bill (${ym})</h2>
-    <p>Vendor Scope: <strong>${activeBillVendorFilter === "ALL" ? "All 3 Vendors" : VENDOR_LABELS[activeBillVendorFilter]}</strong> | Parcels: <strong>${rows.length}</strong> | Total: <strong>₹${totalAmt.toLocaleString("en-IN")}</strong></p>
-    <h3>City / Zone-Wise Summary</h3>
+  printHtmlBill(`
+    <h2 style="margin:0 0 6px;">Apsara Fab — Monthly Courier Bill (${ym})</h2>
+    <p style="margin:0 0 12px;font-size:13px;">Vendor Scope: <strong>${activeBillVendorFilter === "ALL" ? "All 3 Vendors" : VENDOR_LABELS[activeBillVendorFilter]}</strong> | Parcels: <strong>${rows.length}</strong> | Total: <strong>₹${totalAmt.toLocaleString("en-IN")}</strong></p>
+    <h3 style="margin:12px 0 6px;font-size:14px;">City / Zone-Wise Summary</h3>
     <table><thead><tr><th>Zone / City</th><th>Parcels</th><th>Actual Wt</th><th>Amount</th></tr></thead><tbody>${zoneRowsHtml}</tbody></table>
-    <h3>Order-by-Order Details</h3>
+    <h3 style="margin:12px 0 6px;font-size:14px;">Order-by-Order Details</h3>
     <table><thead><tr><th>#</th><th>Date</th><th>AWB</th><th>Customer</th><th>Vendor</th><th>Zone (Pin)</th><th>Actual</th><th>Slab</th><th>Amount</th></tr></thead><tbody>${orderRowsHtml}</tbody></table>
-    <script>window.print();<\/script></body></html>`);
-  win.document.close();
+  `);
 }
 
 populateBillMonths();
 renderBillingPanel();
+renderCodPage();
 </script>
 </body>
 </html>
