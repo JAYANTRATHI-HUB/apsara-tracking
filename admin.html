@@ -991,6 +991,62 @@
     .vendor-picker-grid { grid-template-columns: 1fr; }
     .bill-kpis { grid-template-columns: repeat(2, 1fr); }
   }
+
+  /* Multi-Page Admin Tabs (Upload / All Orders / Dashboard) */
+  .admin-page-bar {
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 63px;
+    z-index: 25;
+  }
+  .admin-page-bar-inner {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 8px 20px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+  }
+  .page-tab-btn {
+    border: 1.5px solid var(--line);
+    background: #faf7f3;
+    color: var(--ink-muted);
+    padding: 9px 16px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.16s ease;
+  }
+  .page-tab-btn:hover { border-color: var(--plum); color: var(--plum-deep); }
+  .page-tab-btn.active {
+    background: var(--plum-deep);
+    border-color: var(--plum-deep);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(79, 29, 57, 0.22);
+  }
+  .page-tab-count {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.2);
+    color: inherit;
+  }
+  .page-tab-btn:not(.active) .page-tab-count {
+    background: var(--surface-soft);
+    color: var(--ink-muted);
+  }
+  @media (max-width: 640px) {
+    .admin-page-bar { top: 58px; }
+    .admin-page-bar-inner { padding: 8px 12px; gap: 6px; }
+    .page-tab-btn { flex: 1; justify-content: center; padding: 9px 10px; font-size: 12.5px; }
+  }
 </style>
 </head>
 <body>
@@ -1029,7 +1085,6 @@
       </div>
 
       <div class="nav-actions">
-        <button type="button" class="btn btn-soft btn-sm" onclick="scrollToVendorBills()">🧾 Monthly Bills</button>
         <button type="button" class="btn btn-soft btn-sm" onclick="openRateSettingsModal()">⚙️ Vendor Rates</button>
         <a href="index.html" target="_blank" rel="noopener" class="btn btn-soft btn-sm">Live Site ↗</a>
         <button type="button" class="btn btn-soft btn-sm" id="signOutBtn" onclick="doLogout()">Sign Out</button>
@@ -1038,30 +1093,23 @@
     </div>
   </nav>
 
-  <div class="wrap">
-    <!-- Stats -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-label">Total Orders</div>
-        <div class="stat-val" id="statTotal">0</div>
-        <div class="stat-foot">In Supabase database</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Dispatched Today</div>
-        <div class="stat-val" id="statToday">0</div>
-        <div class="stat-foot" id="statTodayDate">—</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Delhivery / Ekart</div>
-        <div class="stat-val" id="statDelEk">0 / 0</div>
-        <div class="stat-foot">Auto-routed by ID</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Tirupati / Post</div>
-        <div class="stat-val" id="statTirPost">0 / 0</div>
-        <div class="stat-foot">Rules synced</div>
-      </div>
+  <div class="admin-page-bar">
+    <div class="admin-page-bar-inner">
+      <button type="button" class="page-tab-btn active" id="navTab_upload" onclick="switchAdminPage('upload')">
+        📤 Upload System
+      </button>
+      <button type="button" class="page-tab-btn" id="navTab_orders" onclick="switchAdminPage('orders')">
+        📋 All Orders <span class="page-tab-count" id="navOrdersCount">0</span>
+      </button>
+      <button type="button" class="page-tab-btn" id="navTab_dashboard" onclick="switchAdminPage('dashboard')">
+        📊 Dashboard &amp; Bills
+      </button>
     </div>
+  </div>
+
+  <div class="wrap">
+    <!-- PAGE 1: UPLOAD SYSTEM -->
+    <div id="page_upload" class="admin-page">
 
     <!-- Step 1: Click-First 3-Vendor Picker -->
     <section class="card" id="vendorPickerCard" style="border:1.5px solid #e7d8e1;margin-bottom:16px;">
@@ -1234,9 +1282,35 @@
         </div>
       </section>
     </div>
+    </div> <!-- /#page_upload -->
 
-    <!-- Monthly Vendor Bills (1st to Month-End) -->
-    <section class="card" id="vendorBillingCard">
+    <!-- PAGE 3: DASHBOARD & MONTHLY BILLS -->
+    <div id="page_dashboard" class="admin-page" style="display:none;">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Orders</div>
+          <div class="stat-val" id="statTotal">0</div>
+          <div class="stat-foot">In Supabase database</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Dispatched Today</div>
+          <div class="stat-val" id="statToday">0</div>
+          <div class="stat-foot" id="statTodayDate">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Delhivery / Ekart</div>
+          <div class="stat-val" id="statDelEk">0 / 0</div>
+          <div class="stat-foot">Auto-routed by ID</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tirupati / Post</div>
+          <div class="stat-val" id="statTirPost">0 / 0</div>
+          <div class="stat-foot">Rules synced</div>
+        </div>
+      </div>
+
+      <!-- Monthly Vendor Bills (1st to Month-End) -->
+      <section class="card" id="vendorBillingCard">
       <div class="card-head" style="align-items:center;margin-bottom:10px;">
         <div>
           <h2 class="card-title">🧾 Monthly Vendor Bills (1st to 30/31)</h2>
@@ -1348,7 +1422,10 @@
         </div>
       </div>
     </section>
+    </div> <!-- /#page_dashboard -->
 
+    <!-- PAGE 2: ALL ORDERS -->
+    <div id="page_orders" class="admin-page" style="display:none;">
     <!-- All Orders Table -->
     <section class="card">
       <div class="card-head">
@@ -1400,6 +1477,7 @@
         <button id="nextPageBtn" onclick="changePage(1)">Next &rarr;</button>
       </div>
     </section>
+    </div> <!-- /#page_orders -->
 
     <div style="text-align:center;font-size:12px;color:var(--ink-muted);padding:6px 0;">
       <button type="button" onclick="openSettingsModal()" style="background:none;border:none;color:var(--ink-muted);cursor:pointer;font-family:inherit;font-size:12px;text-decoration:underline;">AI Settings</button>
@@ -1891,6 +1969,8 @@ function updateStats() {
   document.getElementById("statTodayDate").textContent = todayStr;
   document.getElementById("statDelEk").textContent = `${delCount} / ${ekCount}`;
   document.getElementById("statTirPost").textContent = `${tirCount} / ${postCount}`;
+  const navCnt = document.getElementById("navOrdersCount");
+  if (navCnt) navCnt.textContent = allOrders.length;
 }
 
 function findOrderByTracking(trackingId) {
@@ -3753,10 +3833,45 @@ function setActiveUploadVendor(v) {
 
 setActiveUploadVendor(activeUploadVendor);
 
-function scrollToVendorBills() {
-  const el = document.getElementById("vendorBillingCard");
-  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+const ADMIN_PAGES = ["upload", "orders", "dashboard"];
+let currentAdminPage = "upload";
+
+function switchAdminPage(page, updateHash = true) {
+  const target = ADMIN_PAGES.includes(page) ? page : "upload";
+  currentAdminPage = target;
+  try { sessionStorage.setItem("apsara_admin_page", target); } catch (_) {}
+  ADMIN_PAGES.forEach(p => {
+    const el = document.getElementById("page_" + p);
+    const tab = document.getElementById("navTab_" + p);
+    if (el) el.style.display = p === target ? "block" : "none";
+    if (tab) tab.classList.toggle("active", p === target);
+  });
+  if (target === "dashboard") {
+    populateBillMonths();
+    renderBillingPanel();
+  } else if (target === "orders") {
+    renderTable();
+  }
+  if (updateHash && location.hash !== "#" + target) {
+    history.replaceState(null, "", "#" + target);
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
+
+function initAdminPageFromHash() {
+  const hash = (location.hash || "").replace(/^#/, "").toLowerCase();
+  const initial = ADMIN_PAGES.includes(hash) ? hash : (sessionStorage.getItem("apsara_admin_page") || "upload");
+  switchAdminPage(initial, false);
+}
+
+window.addEventListener("hashchange", () => {
+  const hash = (location.hash || "").replace(/^#/, "").toLowerCase();
+  if (ADMIN_PAGES.includes(hash) && hash !== currentAdminPage) {
+    switchAdminPage(hash, false);
+  }
+});
+
+initAdminPageFromHash();
 
 function resolveOrderVendor(order) {
   const link = String(order && order.tracking_link ? order.tracking_link : "").trim().toLowerCase();
